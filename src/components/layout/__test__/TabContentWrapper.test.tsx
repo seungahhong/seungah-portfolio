@@ -27,7 +27,7 @@ const CHAT_ENDPOINT = new URL('/api/chat', window.location.origin).toString();
 const server = setupServer(
   http.get(CHAT_ENDPOINT, () => HttpResponse.json({ available: false }))
 );
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

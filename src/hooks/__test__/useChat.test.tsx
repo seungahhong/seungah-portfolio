@@ -25,7 +25,7 @@ import emptyError from './fixtures/chat.post.500-empty.json';
 const ENDPOINT = new URL('/api/chat', window.location.origin).toString();
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -134,7 +134,7 @@ describe('useChat — 요청 조립', () => {
     expect(bodies[1].locale).toBe('ko');
   });
 
-  // 서버 검증(400) 이전에 클라이언트가 먼저 막는다 — onUnhandledRequest:'error'가 호출 자체를 잡는다.
+  // 서버 검증(400) 이전에 클라이언트가 먼저 막는다 — onUnhandledFrame:'error'가 호출 자체를 잡는다.
   it('[AC-5.8] 빈 입력·공백만 있는 입력은 전송하지 않는다', async () => {
     const { result } = renderHook(() => useChat(), { wrapper });
     await act(async () => { await result.current.sendMessage(''); });

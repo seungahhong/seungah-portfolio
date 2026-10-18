@@ -17,7 +17,7 @@ import failed500 from './fixtures/contact.post.500.json';
 const ENDPOINT = new URL('/api/contact', window.location.origin).toString();
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -40,7 +40,7 @@ describe('ContactSection — 클라이언트 검증 (서버 호출 전에 막는
     await user.type(emailBox(), 'test@example.com');
     await user.type(messageBox(), '열 자 이상의 메시지입니다');
     await user.click(submit());
-    // 핸들러를 등록하지 않았으므로, 요청이 나가면 onUnhandledRequest:'error'가 실패시킨다.
+    // 핸들러를 등록하지 않았으므로, 요청이 나가면 onUnhandledFrame:'error'가 실패시킨다.
     expect(await screen.findByRole('alert')).toHaveTextContent(t('ko', 'contact.validation.name'));
   });
 

@@ -24,7 +24,7 @@ const server = setupServer();
 let mockedResponses = 0;
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'error' });
+  server.listen({ onUnhandledFrame: 'error' });
   server.events.on('response:mocked', () => {
     mockedResponses += 1;
   });
