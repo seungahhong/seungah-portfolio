@@ -14,6 +14,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
+    // durable 스위트 태그. strictTags(기본 true)라 여기 선언하지 않은 태그를 쓰면 에러다.
+    // regression은 태그가 아니라 vitest 전량이다(옵션 B 기본체) — smoke만 잘라낸다.
+    tags: [{ name: 'smoke', description: '넓고 얕은 배포 게이트 — test:smoke (비-E2E만)' }],
     projects: [
       {
         extends: true,
@@ -30,6 +33,16 @@ export default defineConfig({
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.ts'],
           include: ['src/{components,hooks}/**/__test__/**/*.test.{ts,tsx}'],
+        },
+      },
+      {
+        // 라우트 핸들러는 Next의 Web Request/Response로 돈다 — jsdom이 그 전역을 덮지 않도록 node에서 띄운다.
+        // 계층은 integration이다(인터페이스·데이터 교환). project를 나눈 것은 환경 때문이지 계층 때문이 아니다.
+        extends: true,
+        test: {
+          name: 'integration-api',
+          environment: 'node',
+          include: ['src/app/**/__test__/**/*.test.ts'],
         },
       },
     ],

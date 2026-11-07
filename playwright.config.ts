@@ -7,7 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
  * - `E2E_MODE=live`         = **live**: 가로채지 않고 실제 Groq·Gmail로 나간다(수동 on-demand).
  *
  * live는 CI 고정 스테이지를 갖지 않는다.
- * 수동 실행: `E2E_MODE=live pnpm test:e2e --grep @e2e-live`
+ * 수동 실행: `pnpm test:e2e:smoke:live`(smoke) · `pnpm test:e2e:regression:live`(regression live 패스 — 실제 메일·Groq 쿼터)
+ * CI의 regression은 `@e2e-mock` 패스만 돈다 — smoke도 `@regression`을 지니므로 이 필터가 빠지면 CI가 live를 끌어온다.
  */
 const isLive = process.env.E2E_MODE === 'live';
 

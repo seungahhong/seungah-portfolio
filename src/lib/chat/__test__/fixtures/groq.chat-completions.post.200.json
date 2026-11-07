@@ -1,0 +1,46 @@
+{
+  "chunks": [
+    {
+      "id": "chatcmpl-fixture",
+      "object": "chat.completion.chunk",
+      "created": 0,
+      "model": "fixture-model",
+      "choices": [{ "index": 0, "delta": { "role": "assistant", "content": "" }, "finish_reason": null }]
+    },
+    {
+      "id": "chatcmpl-fixture",
+      "object": "chat.completion.chunk",
+      "created": 0,
+      "model": "fixture-model",
+      "choices": [{ "index": 0, "delta": { "content": "안녕하세요. " }, "finish_reason": null }]
+    },
+    {
+      "id": "chatcmpl-fixture",
+      "object": "chat.completion.chunk",
+      "created": 0,
+      "model": "fixture-model",
+      "choices": [{ "index": 0, "delta": { "content": "포트폴리오 " }, "finish_reason": null }]
+    },
+    {
+      "id": "chatcmpl-fixture",
+      "object": "chat.completion.chunk",
+      "created": 0,
+      "model": "fixture-model",
+      "choices": [{ "index": 0, "delta": {}, "finish_reason": null }]
+    },
+    {
+      "id": "chatcmpl-fixture",
+      "object": "chat.completion.chunk",
+      "created": 0,
+      "model": "fixture-model",
+      "choices": [{ "index": 0, "delta": { "content": "도우미입니다." }, "finish_reason": null }]
+    },
+    {
+      "id": "chatcmpl-fixture",
+      "object": "chat.completion.chunk",
+      "created": 0,
+      "model": "fixture-model",
+      "choices": [{ "index": 0, "delta": {}, "finish_reason": "stop" }]
+    }
+  ]
+}

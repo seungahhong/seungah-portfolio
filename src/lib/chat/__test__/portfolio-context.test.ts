@@ -22,33 +22,33 @@ const detailsOf = (prompt: string) =>
   prompt.split('# Details (loaded for this question)')[1] ?? '';
 
 describe.each(['ko', 'en'] as const)('buildPortfolioSystemPrompt(%s) — 예산', (locale) => {
-  it(`[AC-14.1] 질의가 없어도 상한을 넘지 않는다`, () => {
+  it(`[AC-41.1] 질의가 없어도 상한을 넘지 않는다`, () => {
     expect(buildPortfolioSystemPrompt(locale).length).toBeLessThanOrEqual(MAX_PROMPT_CHARS[locale]);
   });
 
-  it(`[AC-14.2] 모든 항목을 지목하는 질의에도 상한을 넘지 않는다`, () => {
+  it(`[AC-41.2] 모든 항목을 지목하는 질의에도 상한을 넘지 않는다`, () => {
     const prompt = buildPortfolioSystemPrompt(locale, EVERYTHING);
     expect(prompt.length).toBeLessThanOrEqual(MAX_PROMPT_CHARS[locale]);
   });
 });
 
 describe('buildPortfolioSystemPrompt — core / detail 분리', () => {
-  it('[AC-14.3] 관련 없는 질의에는 상세 본문을 싣지 않는다', () => {
+  it('[AC-41.3] 관련 없는 질의에는 상세 본문을 싣지 않는다', () => {
     expect(detailsOf(buildPortfolioSystemPrompt('ko', '오늘 날씨가 좋네요'))).toBe('');
   });
 
-  it('[AC-14.4] 항목을 지목하면 그 항목의 본문이 실린다', () => {
+  it('[AC-41.4] 항목을 지목하면 그 항목의 본문이 실린다', () => {
     // 'msw'는 URL 해시로 쓰이는 안정된 id다(바꾸면 외부 링크가 깨진다 — CLAUDE.md).
     expect(detailsOf(buildPortfolioSystemPrompt('ko', 'MSW 도입 이야기'))).toContain('/career/wadiz#msw');
   });
 
-  it('[AC-14.5] 상세 본문이 비어도 색인은 항상 실린다 (무엇이 있는지는 늘 답할 수 있어야 한다)', () => {
+  it('[AC-41.5] 상세 본문이 비어도 색인은 항상 실린다 (무엇이 있는지는 늘 답할 수 있어야 한다)', () => {
     const prompt = buildPortfolioSystemPrompt('ko', '안녕하세요');
     expect(prompt).toContain('# Career (index)');
     expect(prompt).toContain('(#msw)');
   });
 
-  it('[AC-14.6] 영어 로케일은 영어 경로로 앵커를 만든다', () => {
+  it('[AC-41.6] 영어 로케일은 영어 경로로 앵커를 만든다', () => {
     expect(detailsOf(buildPortfolioSystemPrompt('en', 'tell me about MSW'))).toContain('/en/career/wadiz#msw');
   });
 });

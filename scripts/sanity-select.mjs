@@ -49,7 +49,9 @@ function changedFiles() {
   }
   const working = sh('git', ['diff', '--name-only']);
   const staged = sh('git', ['diff', '--name-only', '--cached']);
-  const all = [...out.split('\n'), ...working.split('\n'), ...staged.split('\n')]
+  // 새로 만든 파일은 아직 git이 추적하지 않아 diff에 나오지 않는다 — 빠지면 새 모듈·새 테스트가 레인에서 조용히 사라진다.
+  const untracked = sh('git', ['ls-files', '--others', '--exclude-standard']);
+  const all = [...out.split('\n'), ...working.split('\n'), ...staged.split('\n'), ...untracked.split('\n')]
     .map((f) => f.trim())
     .filter((f) => f && /\.(ts|tsx)$/.test(f) && f.startsWith('src/'));
   return [...new Set(all)];

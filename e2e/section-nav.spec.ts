@@ -6,10 +6,11 @@ import { t } from '../src/lib/i18n/t';
 test.beforeEach(async ({ page }) => routeApi(page));
 
 /**
- * 스크롤·IntersectionObserver 타이밍에 의존하므로 **게이트에서 빼 nightly로 미룬다**.
+ * 스크롤·IntersectionObserver 타이밍에 의존한다. E2E nightly는 두지 않으므로(운영 결정) regression mock 패스(merge)에서 돈다.
+ * 타이밍 때문에 flaky가 보이면 크리티컬 subset에서 뺄지 다시 판단한다 — nightly로 되돌리지 않는다.
  * (jsdom에는 IntersectionObserver가 없어 Integration으로는 원리적으로 검증할 수 없다.)
  */
-test('[AC-6.1] 섹션으로 스크롤하면 목차의 활성 항목이 따라온다', { tag: ['@nightly', '@e2e-mock'] }, async ({ page }) => {
+test('[AC-6.1] 섹션으로 스크롤하면 목차의 활성 항목이 따라온다', { tag: ['@regression', '@e2e-mock'] }, async ({ page }) => {
   await page.goto('/');
 
   for (const section of ['career', 'faq'] as const) {
@@ -24,7 +25,7 @@ test('[AC-6.1] 섹션으로 스크롤하면 목차의 활성 항목이 따라온
   }
 });
 
-test('[AC-6.2] 모든 섹션 앵커가 실제로 문서에 존재한다', { tag: ['@nightly', '@e2e-mock'] }, async ({ page }) => {
+test('[AC-6.2] 모든 섹션 앵커가 실제로 문서에 존재한다', { tag: ['@regression', '@e2e-mock'] }, async ({ page }) => {
   await page.goto('/');
   for (const section of SECTIONS) {
     await expect(page.locator(`#${section.id}`)).toHaveCount(1);

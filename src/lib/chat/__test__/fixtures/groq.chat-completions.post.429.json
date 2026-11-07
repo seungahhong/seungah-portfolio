@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "Rate limit reached for model in organization on tokens per minute (TPM)",
+    "type": "tokens",
+    "code": "rate_limit_exceeded"
+  }
+}
