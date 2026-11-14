@@ -2,91 +2,68 @@ import { describe, it, expect } from 'vitest';
 import { selectDetails, toTerms, type DetailCandidate } from '../context-selector';
 
 /**
- * 이 선택기는 Groq 무료 티어의 8,000 TPM을 지키는 유일한 장치다.
- * 그래서 "관련된 것을 고르는가"만큼 "예산을 넘지 않는가"도 계약이다.
- *
- * 후보는 합성값이다 — 실제 경력 데이터를 오라클로 쓰면 데이터가 바뀔 때마다 테스트가 깨지고,
- * 정작 검증하려는 선택 규칙은 그대로인데 실패가 난다.
+ * API 경계: 해당 없음. 셀렉터: 해당 없음(비-DOM).
+ * 후보는 손으로 만든다 — 실제 포트폴리오 후보로 하면 데이터가 늘 때마다 기대값이 흔들린다.
  */
-const candidate = (id: string, terms: string[], length: number): DetailCandidate => ({
+const candidate = (id: string, terms: string[], textLength = 10): DetailCandidate => ({
   id,
   terms,
-  text: 'x'.repeat(length),
+  text: 'x'.repeat(textLength),
 });
-
 const ids = (picked: DetailCandidate[]) => picked.map((entry) => entry.id);
 
-describe('toTerms — 매칭 용어 정규화', () => {
-  it('[AC-40.1] 구와 낱말을 함께 담는다 (둘 다 질의에 걸릴 수 있어야 한다)', () => {
-    expect(toTerms('MSW 도입')).toEqual(expect.arrayContaining(['msw 도입', 'msw', '도입']));
+describe('toTerms', () => {
+  it('[AC-5.21] 소문자로 바꾸고 구 전체와 낱말을 함께 담는다', () => {
+    const terms = toTerms('MSW 도입');
+    expect(terms).toEqual(expect.arrayContaining(['msw 도입', 'msw', '도입']));
+    expect(terms.every((term) => term === term.toLowerCase())).toBe(true);
   });
 
-  it('[AC-40.2] 대소문자를 무시한다', () => {
-    expect(toTerms('Wadiz')).toContain('wadiz');
-  });
-
-  it('[AC-40.3] 두 글자 미만은 버린다 (변별력이 없다)', () => {
-    expect(toTerms('a b 앱')).not.toContain('a');
-  });
-
-  it('[AC-40.4] 라틴 두 글자는 버린다 (짧은 영문은 다른 낱말 안에 걸린다)', () => {
-    expect(toTerms('ai')).not.toContain('ai');
-    expect(toTerms('vue')).toContain('vue');
-  });
-
-  it('[AC-40.5] 연결어는 버린다 (어느 항목에나 있어 변별력이 없다)', () => {
-    expect(toTerms('성능 및 안정성')).not.toContain('및');
+  it('[AC-5.22] 불용어·짧은 용어를 버리고 앞뒤의 . + #을 떼어낸다', () => {
+    const terms = toTerms('React 및 AI', 'C++', '.NET', 'Next.js', undefined);
+    // 불용어
+    expect(terms).not.toContain('및');
+    // 라틴 3자 미만은 오탐(`ai`가 `said`에 걸림)이라 버린다
+    expect(terms).not.toContain('ai');
+    // `c++` → `c` → 2자 미만이라 버린다
+    expect(terms).not.toContain('c');
+    expect(terms).not.toContain('c++');
+    expect(terms).toEqual(expect.arrayContaining(['react', 'net', 'next.js']));
   });
 });
 
-describe('selectDetails — 관련성', () => {
-  const candidates = [
-    candidate('wadiz:msw', ['와디즈', 'wadiz', 'msw', '모킹'], 100),
-    candidate('wadiz:perf', ['와디즈', 'wadiz', '성능', '최적화'], 100),
-    candidate('study:state', ['상태관리', 'redux'], 100),
-  ];
-
-  it('[AC-40.6] 걸리는 용어가 없으면 아무것도 싣지 않는다', () => {
-    expect(selectDetails(candidates, '오늘 날씨가 좋네요', 10_000)).toEqual([]);
+describe('selectDetails', () => {
+  it('[AC-5.23] 아무 용어도 걸리지 않으면 빈 배열이다', () => {
+    const pool = [candidate('a', ['msw']), candidate('b', ['vite'])];
+    expect(selectDetails(pool, '오늘 날씨', 1000)).toEqual([]);
+    expect(selectDetails(pool, '', 1000)).toEqual([]);
   });
 
-  it('[AC-40.7] 조사가 붙어도 매칭된다 (한국어에는 어절 경계가 없다)', () => {
-    expect(ids(selectDetails(candidates, '와디즈에서는 무엇을 하셨나요', 10_000))).toContain('wadiz:msw');
-  });
-
-  it('[AC-40.8] 회사만 지목하면 그 회사의 항목이 모두 걸린다', () => {
-    expect(ids(selectDetails(candidates, '와디즈 이야기', 10_000))).toEqual(['wadiz:msw', 'wadiz:perf']);
-  });
-
-  it('[AC-40.9] 항목을 지목하면 흔한 용어만 걸린 후보는 밀려난다', () => {
-    // 'wadiz'는 두 후보가 공유해 IDF가 낮고, 'msw'는 한 후보만 가져 높다.
-    expect(ids(selectDetails(candidates, 'msw 도입 이야기', 10_000))).toEqual(['wadiz:msw']);
-  });
-
-  it('[AC-40.10] 반환 순서는 표시 순서를 지킨다 (점수순이 아니다)', () => {
-    const picked = selectDetails(candidates, '상태관리 그리고 와디즈', 10_000);
-    expect(ids(picked)).toEqual(['wadiz:msw', 'wadiz:perf', 'study:state']);
-  });
-});
-
-describe('selectDetails — 예산', () => {
-  it('[AC-40.11] 예산을 넘는 후보는 싣지 않는다', () => {
-    const one = [candidate('big', ['와디즈'], 500)];
-    expect(selectDetails(one, '와디즈', 100)).toEqual([]);
-  });
-
-  it('[AC-40.12] 고른 본문의 총 길이가 예산을 넘지 않는다', () => {
-    const many = Array.from({ length: 20 }, (_, i) => candidate(`c${i}`, ['와디즈'], 100));
-    const picked = selectDetails(many, '와디즈', 550);
-    expect(picked.reduce((sum, entry) => sum + entry.text.length, 0)).toBeLessThanOrEqual(550);
-  });
-
-  it('[AC-40.13] 예산을 넘는 후보에서 멈추지 않고 다음 후보를 본다', () => {
-    // 큰 항목 하나가 뒤의 작은 항목들을 통째로 막으면 안 된다.
-    const mixed = [
-      candidate('huge', ['와디즈', '성능'], 400),
-      candidate('small', ['와디즈', '성능'], 50),
+  it('[AC-5.24] 여러 후보가 공유한 용어는 가볍고, 최고점 대비 0.35 미만인 후보는 버린다', () => {
+    // '와디즈'는 세 후보 모두에, 'msw'는 A에만 있다.
+    //   idf(와디즈) = ln(1 + 3/3) = ln2 ≈ 0.69, idf(msw) = ln(1 + 3/1) = ln4 ≈ 1.39
+    //   A = 2.08, B = C = 0.69 < 2.08 × 0.35 = 0.73 → B·C 탈락
+    const pool = [
+      candidate('A', ['와디즈', 'msw']),
+      candidate('B', ['와디즈', 'react']),
+      candidate('C', ['와디즈', 'vite']),
     ];
-    expect(ids(selectDetails(mixed, '와디즈 성능', 100))).toEqual(['small']);
+    expect(ids(selectDetails(pool, '와디즈에서 msw 쓴 이야기', 1000))).toEqual(['A']);
+    // 공유 용어만 걸리면 모두 같은 점수라 셋 다 남는다(상대 임계값이므로)
+    expect(ids(selectDetails(pool, '와디즈', 1000))).toEqual(['A', 'B', 'C']);
+  });
+
+  it('[AC-5.25] 예산을 넘는 후보는 건너뛰고 다음 후보를 계속 보며, 결과는 원래 순서다', () => {
+    // 모든 용어가 고유(idf 동일) → 점수 A = B = 2, C = 1 (임계 2 × 0.35 = 0.7 → 셋 다 후보).
+    // 방문 순서: A(동점이면 입력 순) → B → C. 예산 100자: A(50) 채택 → B(200) 초과로 건너뜀 → C(30) 채택
+    const pool = [
+      candidate('C', ['delta'], 30),
+      candidate('A', ['alpha', 'beta'], 50),
+      candidate('B', ['gamma', 'epsilon'], 200),
+    ];
+    const picked = selectDetails(pool, 'alpha beta gamma epsilon delta', 100);
+    // 초과 지점에서 멈췄다면 [A]만 남는다. 반환 순서는 점수순이 아니라 입력(표시) 순서다
+    expect(ids(picked)).toEqual(['C', 'A']);
+    expect(picked.reduce((sum, entry) => sum + entry.text.length, 0)).toBeLessThanOrEqual(100);
   });
 });

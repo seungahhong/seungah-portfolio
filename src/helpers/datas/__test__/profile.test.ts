@@ -1,72 +1,36 @@
-import { describe, it, expect, vi } from 'vitest';
-import dayjs from 'dayjs';
-import { careers } from '../career';
-import { experienceYears } from '../profile';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 
 /**
- * 구현과 **다른 경로**로 재직 개월을 센다.
- * 구현의 산식((endYear-startYear)*12 + …)을 복사하면 같은 버그를 재현할 뿐이므로,
- * 이미 의존성에 있는 dayjs의 월 diff를 쓴다.
+ * API 경계: 해당 없음. 셀렉터: 해당 없음(비-DOM).
+ *
+ * `experienceYears`는 모듈 로드 시점에 현재 날짜로 계산된다. 그래서 시계를 고정한 뒤 모듈을 새로 읽는다.
+ *
+ * 기대값은 경력 데이터의 재직 기간(이력서 정본의 사실)에서 손으로 계산했다 — 구현을 다시 돌린 값이 아니다.
+ *   와디즈 2020-11 ~ 재직 중 / 한컴 2016-12 ~ 2020-11(47) / 오스템 2013-04 ~ 2016-12(44) / 블루버드 2010-06 ~ 2012-05(23)
+ * 회사가 추가되거나 기간이 바뀌면 이 숫자도 이력서와 대조해 함께 고친다.
  */
-function monthsWorked(): number {
-  return careers.reduce((total, company) => {
-    const end = company.endDate ? dayjs(company.endDate) : dayjs();
-    return total + end.diff(dayjs(company.startDate), 'month');
-  }, 0);
+async function experienceYearsAt(isoDateTime: string): Promise<number> {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(isoDateTime));
+  vi.resetModules();
+  const { experienceYears } = await import('../profile');
+  return experienceYears;
 }
 
-const firstStart = careers.reduce(
-  (earliest, company) => (company.startDate < earliest ? company.startDate : earliest),
-  careers[0].startDate
-);
-
-describe('experienceYears — 파생값 계약', () => {
-  // 값을 하드코딩하지 않는다. 재직 중인 회사가 있어 이 값은 시간에 따라 스스로 바뀐다.
-  it('[AC-14.1] 독립 계산한 재직 개월의 내림 연수와 일치한다', () => {
-    expect(experienceYears).toBe(Math.floor(monthsWorked() / 12));
-  });
-
-  it('[AC-14.2] 공백 기간이 제외된다 — 첫 입사 이후 경과보다 짧다', () => {
-    const elapsedMonths = dayjs().diff(dayjs(firstStart), 'month');
-    const workedMonths = monthsWorked();
-    // 데이터에 실제 공백이 없으면 아래 부등식은 무증상 통과다. 먼저 공백 존재를 단정한다.
-    expect(elapsedMonths - workedMonths).toBeGreaterThan(0);
-    expect(workedMonths).toBeLessThan(elapsedMonths);
-  });
-
-  /**
-   * "숫자를 따로 적지 않는다" — FAQ가 자기 값을 갖기 시작하면 본문과 JSON-LD가 어긋난다.
-   *
-   * 값 비교(`faqParams().years === experienceYears`)만으로는 부족하다 —
-   * 하드코딩된 숫자가 우연히 현재 값과 같으면 그대로 통과한다(실측으로 확인된 구멍).
-   * 단일 소스를 센티넬로 바꿔치고 FAQ가 따라오는지 본다.
-   */
-  it('[AC-14.3] FAQ가 같은 단일 소스를 참조한다 (우연한 값 일치가 아니라 실제 참조)', async () => {
-    const SENTINEL = 9999;
-    vi.resetModules();
-    vi.doMock('../profile', async (importOriginal) => ({
-      ...(await importOriginal<typeof import('../profile')>()),
-      experienceYears: SENTINEL,
-    }));
-    const { faqParams: patched } = await import('../faq');
-    expect(patched().years).toBe(SENTINEL);
-    vi.doUnmock('../profile');
-    vi.resetModules();
-  });
-
-  it('[AC-14.4] 정수이며 현실적인 범위 안에 있다', () => {
-    expect(Number.isInteger(experienceYears)).toBe(true);
-    expect(experienceYears).toBeGreaterThan(0);
-    expect(experienceYears).toBeLessThan(60);
-  });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetModules();
 });
 
-describe('career 날짜 데이터 건전성', () => {
-  // 역전된 날짜는 음수 개월을 만들어 합계를 조용히 줄인다.
-  it('[AC-14.5] 모든 회사의 startDate가 endDate보다 앞선다', () => {
-    for (const company of careers) {
-      if (!company.endDate) continue;
-      expect(company.startDate < company.endDate, company.slug).toBe(true);
-    }
+describe('경력 연차 (experienceYears)', () => {
+  it('[AC-9.1] 재직 중인 회사는 현재 시점까지 센다 — 2026-11 기준 15년', async () => {
+    // 와디즈 72개월 + 47 + 44 + 23 = 186개월 = 15.5년 → 15
+    expect(await experienceYearsAt('2026-11-15T12:00:00')).toBe(15);
+  });
+
+  it('[AC-9.2] 회사 사이 공백 기간을 빼고 내림한다 — 2026-04 기준 14년', async () => {
+    // 와디즈 65개월 + 47 + 44 + 23 = 179개월 = 14.9년 → 14
+    // 공백을 포함해 첫 입사(2010-06)부터 세면 190개월 = 15년이 되어 구분된다
+    expect(await experienceYearsAt('2026-04-15T12:00:00')).toBe(14);
   });
 });

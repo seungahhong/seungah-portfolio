@@ -1,67 +1,55 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import CareerCard from '../CareerCard';
-import { careers } from '@/helpers';
 import { t } from '@/lib/i18n/t';
+import { getCareerDetail } from '@/helpers';
 import type { Locale } from '@/lib/i18n/constants';
 
-/** API 경계: 네트워크 호출 없음. 서버 컴포넌트이며 데이터·i18n만 읽는다. */
+/** API 경계: 해당 없음. 셀렉터: 1 getByRole('article' | 'link' | 'listitem'), 4 getByText. */
+const PREVIEW = 4;
+const TECH = 8;
 
-/** 항목이 가장 많은 회사를 고른다 — "나머지 N개" 경로가 실제로 도는 카드여야 한다 */
-const career = [...careers].sort((a, b) => b.items.length - a.items.length)[0];
+function renderCard(slug: string, locale: Locale) {
+  const career = getCareerDetail(slug)!;
+  const view = render(<CareerCard career={career} locale={locale} />);
+  return { career, card: within(screen.getByRole('article')), unmount: view.unmount };
+}
 
-const renderCard = (locale: Locale = 'ko') =>
-  render(<CareerCard career={career} locale={locale} />);
+/** `career.more` 문구 모양 — 숫자 자리를 아무 수로 바꾼 정규식 */
+const moreText = (locale: Locale) =>
+  new RegExp(`^${t(locale, 'career.more').replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{count}', '\\d+')}$`);
 
-describe('CareerCard — 미리보기와 상세로의 연결', () => {
-  it('[AC-27.1] 대표 항목은 네 개까지만 보여준다', () => {
-    renderCard();
-    const previewed = career.items.filter((item) =>
-      screen.queryByRole('link', {
-        name: t('ko', `career.companies.${career.slug}.items.${item.id}.title`),
-      })
+describe('CareerCard', () => {
+  it('[AC-17.1] 카드 제목과 상세 보기는 로케일 상세 경로로 간다', () => {
+    const { card } = renderCard('wadiz', 'en');
+    expect(card.getByRole('link', { name: t('en', 'career.companies.wadiz.title') })).toHaveAttribute('href', '/en/career/wadiz');
+    expect(card.getByRole('link', { name: t('en', 'career.details') })).toHaveAttribute('href', '/en/career/wadiz');
+    expect(card.getByAltText(t('en', 'career.companies.wadiz.logoAlt'))).toBeInTheDocument();
+  });
+
+  it('[AC-17.2] 대표 항목은 앞에서 4개까지만 해시 링크로 보이고, 나머지 수를 알린다', () => {
+    const { career, card } = renderCard('wadiz', 'ko');
+    expect(career.items.length).toBeGreaterThan(PREVIEW);
+
+    const highlights = card.getAllByRole('listitem').map((li) => within(li).getByRole('link'));
+    expect(highlights.map((link) => link.getAttribute('href'))).toEqual(
+      career.items.slice(0, PREVIEW).map((item) => `/career/wadiz#${item.id}`)
     );
-    expect(previewed.length).toBeLessThanOrEqual(4);
+    expect(highlights.map((link) => link.textContent)).toEqual(
+      career.items.slice(0, PREVIEW).map((item) => t('ko', `career.companies.wadiz.items.${item.id}.title`))
+    );
+    expect(card.getByText(t('ko', 'career.more', { count: career.items.length - PREVIEW }))).toBeInTheDocument();
   });
 
-  it('[AC-27.2] 남은 항목 수를 실제 개수대로 안내한다', () => {
-    renderCard();
-    const remaining = career.items.length - 4;
-    expect(
-      screen.getByText(t('ko', 'career.more', { count: remaining }))
-    ).toBeInTheDocument();
-  });
+  it('[AC-17.3] 기술 배지는 앞에서 8개까지만 보이고, 항목이 4개 이하면 나머지 안내가 없다', () => {
+    const wadiz = renderCard('wadiz', 'ko');
+    expect(wadiz.career.techStack.length).toBeGreaterThan(TECH);
+    for (const tech of wadiz.career.techStack.slice(0, TECH)) expect(wadiz.card.getByText(tech)).toBeInTheDocument();
+    expect(wadiz.card.queryByText(wadiz.career.techStack[TECH])).not.toBeInTheDocument();
+    wadiz.unmount();
 
-  it('[AC-27.3] 각 대표 항목이 상세 페이지의 해시 앵커로 연결된다', () => {
-    // 이 해시는 외부에서 링크되는 주소다(/career/wadiz#msw) — 형식이 바뀌면 외부 링크가 깨진다
-    renderCard();
-    for (const item of career.items.slice(0, 4)) {
-      expect(
-        screen.getByRole('link', {
-          name: t('ko', `career.companies.${career.slug}.items.${item.id}.title`),
-        })
-      ).toHaveAttribute('href', `/career/${career.slug}#${item.id}`);
-    }
-  });
-
-  it('[AC-27.4] 영어 화면에서는 상세 링크에 /en 접두사가 붙는다', () => {
-    renderCard('en');
-    const detailLinks = screen.getAllByRole('link', {
-      name: new RegExp(t('en', 'career.details')),
-    });
-    expect(detailLinks[0]).toHaveAttribute('href', `/en/career/${career.slug}`);
-  });
-});
-
-describe('CareerCard — 기술 스택', () => {
-  it('[AC-27.5] 카드에는 기술 스택을 여덟 개까지만 싣는다', () => {
-    renderCard();
-    for (const tech of career.techStack.slice(0, 8)) {
-      expect(screen.getByText(tech)).toBeInTheDocument();
-    }
-    const overflow = career.techStack.slice(8);
-    for (const tech of overflow) {
-      expect(screen.queryByText(tech)).not.toBeInTheDocument();
-    }
+    const hancom = renderCard('hancom', 'en');
+    expect(hancom.career.items.length).toBeLessThanOrEqual(PREVIEW);
+    expect(hancom.card.queryByText(moreText('en'))).not.toBeInTheDocument();
   });
 });

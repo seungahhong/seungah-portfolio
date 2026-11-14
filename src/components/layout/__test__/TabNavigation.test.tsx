@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TabNavigation } from '../TabNavigation';
@@ -7,105 +7,90 @@ import { I18nProvider } from '@/lib/i18n/provider';
 import { t } from '@/lib/i18n/t';
 
 /**
- * next/navigation 모듈 double.
- * TabProvider가 router.replace로 URL을 갱신하는데, 그건 프레임워크 경계라
- * jsdom에서 재현할 수 없다. 실제 URL 반영·popstate는 Row 12(E2E)가 검증한다.
+ * API 경계: ② 모듈 double — next/navigation의 useRouter(프레임워크 경계, 네트워크 아님).
+ * URL 동기화 계약은 TabContext.test.tsx가 본다. 실제 브라우저 키보드 이동은 E2E [AC-1.11].
+ * 셀렉터: 1 getByRole('tab' | 'tablist').
  */
-const { replaceMock } = vi.hoisted(() => ({ replaceMock: vi.fn() }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: replaceMock, push: vi.fn(), refresh: vi.fn() }),
-}));
-
-const PORTFOLIO = t('ko', 'nav.tab.portfolio');
-const CHAT = t('ko', 'nav.tab.chat');
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }) }));
 
 function renderTabs() {
-  return render(
+  window.history.replaceState(null, '', '/');
+  render(
     <I18nProvider locale="ko">
       <TabProvider>
         <TabNavigation />
       </TabProvider>
     </I18nProvider>
   );
+  return {
+    portfolio: screen.getByRole('tab', { name: t('ko', 'nav.tab.portfolio') }),
+    chat: screen.getByRole('tab', { name: t('ko', 'nav.tab.chat') }),
+  };
 }
 
-const tab = (name: string) => screen.getByRole('tab', { name });
+const expectActive = (active: HTMLElement, inactive: HTMLElement) => {
+  expect(active).toHaveAttribute('aria-selected', 'true');
+  expect(active).toHaveAttribute('tabindex', '0');
+  expect(inactive).toHaveAttribute('aria-selected', 'false');
+  expect(inactive).toHaveAttribute('tabindex', '-1');
+};
 
-beforeEach(() => replaceMock.mockClear());
+describe('TabNavigation', () => {
+  it('[AC-1.1] 탭은 포트폴리오→AI 채팅 순이고 활성 탭만 선택·포커스 가능하다', () => {
+    const { portfolio, chat } = renderTabs();
 
-describe('TabNavigation — WAI-ARIA Tabs 구조', () => {
-  it('[AC-1.1] tablist와 두 개의 tab을 접근 가능한 이름과 함께 노출한다', () => {
-    renderTabs();
     expect(screen.getByRole('tablist', { name: t('ko', 'nav.tablist') })).toBeInTheDocument();
-    expect(screen.getAllByRole('tab')).toHaveLength(2);
-    expect(tab(PORTFOLIO)).toBeInTheDocument();
-    expect(tab(CHAT)).toBeInTheDocument();
+    // 포트폴리오가 첫 번째이자 기본값 — 크롤러가 첫 화면에서 본문을 읽게 한다(ADR 0003)
+    expect(screen.getAllByRole('tab')).toEqual([portfolio, chat]);
+    expectActive(portfolio, chat);
+    expect(portfolio).toHaveAttribute('aria-controls', 'tabpanel-portfolio');
+    expect(chat).toHaveAttribute('aria-controls', 'tabpanel-chat');
   });
 
-  // ADR 0003 — 챗이 기본이면 SSR 본문이 hidden으로 노출돼 크롤러가 저평가한다.
-  it('[AC-1.2] 기본 활성 탭은 포트폴리오다', () => {
-    renderTabs();
-    expect(tab(PORTFOLIO)).toHaveAttribute('aria-selected', 'true');
-    expect(tab(CHAT)).toHaveAttribute('aria-selected', 'false');
-  });
-
-  it('[AC-1.3] roving tabindex — 활성 0 / 비활성 -1', () => {
-    renderTabs();
-    expect(tab(PORTFOLIO)).toHaveAttribute('tabindex', '0');
-    expect(tab(CHAT)).toHaveAttribute('tabindex', '-1');
-  });
-
-  it('[AC-1.4] 각 탭이 대응하는 패널을 aria-controls로 가리킨다', () => {
-    renderTabs();
-    // 패널 자체는 다른 컴포넌트가 렌더한다. 여기서는 연결 규약만 본다
-    // (실제 패널 존재 여부는 verify:runtime V4가 배포 HTML에서 검사한다).
-    expect(tab(PORTFOLIO)).toHaveAttribute('aria-controls', 'tabpanel-portfolio');
-    expect(tab(CHAT)).toHaveAttribute('aria-controls', 'tabpanel-chat');
-  });
-});
-
-describe('TabNavigation — 키보드 이동', () => {
-  it('[AC-1.5] ArrowRight가 다음 탭으로 이동한다', async () => {
+  it('[AC-1.2] 탭을 누르면 그 탭이 활성화된다', { tags: ['smoke'] }, async () => {
     const user = userEvent.setup();
-    renderTabs();
-    await user.click(tab(PORTFOLIO));
+    const { portfolio, chat } = renderTabs();
+
+    await user.click(chat);
+    expectActive(chat, portfolio);
+    await user.click(portfolio);
+    expectActive(portfolio, chat);
+  });
+
+  it('[AC-1.3] 방향키는 다음·이전 탭으로 순환 이동하고 포커스도 옮긴다', async () => {
+    const user = userEvent.setup();
+    const { portfolio, chat } = renderTabs();
+    portfolio.focus();
+
     await user.keyboard('{ArrowRight}');
-    expect(tab(CHAT)).toHaveAttribute('aria-selected', 'true');
-  });
+    expectActive(chat, portfolio);
+    expect(chat).toHaveFocus();
 
-  it('[AC-1.6] ArrowLeft가 순환한다 — 첫 탭에서 누르면 마지막 탭', async () => {
-    const user = userEvent.setup();
-    renderTabs();
-    await user.click(tab(PORTFOLIO));
+    // 마지막에서 다음은 처음으로
+    await user.keyboard('{ArrowDown}');
+    expectActive(portfolio, chat);
+    expect(portfolio).toHaveFocus();
+
+    // 처음에서 이전은 마지막으로
     await user.keyboard('{ArrowLeft}');
-    expect(tab(CHAT)).toHaveAttribute('aria-selected', 'true');
+    expectActive(chat, portfolio);
+    expect(chat).toHaveFocus();
+
+    await user.keyboard('{ArrowUp}');
+    expectActive(portfolio, chat);
   });
 
-  it('[AC-1.7] Home은 첫 탭, End는 마지막 탭으로 간다', async () => {
+  it('[AC-1.4] Home·End는 첫·마지막 탭으로 이동한다', async () => {
     const user = userEvent.setup();
-    renderTabs();
-    await user.click(tab(PORTFOLIO));
+    const { portfolio, chat } = renderTabs();
+    portfolio.focus();
+
     await user.keyboard('{End}');
-    expect(tab(CHAT)).toHaveAttribute('aria-selected', 'true');
+    expectActive(chat, portfolio);
+    expect(chat).toHaveFocus();
+
     await user.keyboard('{Home}');
-    expect(tab(PORTFOLIO)).toHaveAttribute('aria-selected', 'true');
-  });
-
-  // 키보드 사용자가 이동한 곳에 포커스가 따라가지 않으면 다음 키 입력이 먹지 않는다.
-  it('[AC-1.8] 키보드로 이동하면 포커스가 새 활성 탭을 따라간다', async () => {
-    const user = userEvent.setup();
-    renderTabs();
-    await user.click(tab(PORTFOLIO));
-    await user.keyboard('{ArrowRight}');
-    expect(tab(CHAT)).toHaveFocus();
-  });
-
-  it('[AC-1.9] 이동하면 roving tabindex가 함께 갱신된다', async () => {
-    const user = userEvent.setup();
-    renderTabs();
-    await user.click(tab(PORTFOLIO));
-    await user.keyboard('{ArrowRight}');
-    expect(tab(CHAT)).toHaveAttribute('tabindex', '0');
-    expect(tab(PORTFOLIO)).toHaveAttribute('tabindex', '-1');
+    expectActive(portfolio, chat);
+    expect(portfolio).toHaveFocus();
   });
 });

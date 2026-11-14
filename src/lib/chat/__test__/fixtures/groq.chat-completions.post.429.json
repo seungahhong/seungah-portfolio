@@ -1,6 +1,6 @@
 {
   "error": {
-    "message": "Rate limit reached for model in organization on tokens per minute (TPM)",
+    "message": "Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM).",
     "type": "tokens",
     "code": "rate_limit_exceeded"
   }

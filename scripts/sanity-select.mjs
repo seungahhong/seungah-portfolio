@@ -63,14 +63,17 @@ console.log(`[sanity] 변경된 src 파일 ${files.length}건${files.length ? ':
 files.forEach((f) => console.log(`         · ${f}`));
 
 if (mode === '--vitest') {
+  // nightly는 매 실행 시드가 바뀌는 무작위 탐색이라 차단(blocking) 레인에 들이지 않는다.
+  // 이 필터가 빠지면 fuzz 테스트가 `related`에 걸려 PR을 비결정적으로 막는다.
+  const NOT_NIGHTLY = '--tagsFilter=!nightly';
   if (files.length === 0) {
     console.log('[sanity] 변경 없음 — unit/integration 전량으로 폴백합니다(좁히지 않는다).');
-    execFileSync('npx', ['vitest', 'run'], { stdio: 'inherit' });
+    execFileSync('npx', ['vitest', 'run', NOT_NIGHTLY], { stdio: 'inherit' });
   } else {
     // 2단계: --related 가 변경 파일을 import하는 상위 모듈의 테스트까지 넓힌다.
     // `related`는 플래그가 아니라 **서브커맨드**다(vitest 4.1 실측 — `--related`는 Unknown option).
     console.log('[sanity] vitest related 로 역참조 확장합니다.');
-    execFileSync('npx', ['vitest', 'related', '--run', ...files], { stdio: 'inherit' });
+    execFileSync('npx', ['vitest', 'related', '--run', NOT_NIGHTLY, ...files], { stdio: 'inherit' });
   }
   process.exit(0);
 }

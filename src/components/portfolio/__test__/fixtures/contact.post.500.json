@@ -1,4 +1,1 @@
-{
-  "ok": false,
-  "error": "Failed to send email"
-}
+{ "ok": false, "error": "Failed to send email" }

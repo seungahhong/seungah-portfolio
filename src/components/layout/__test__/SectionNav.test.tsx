@@ -1,25 +1,33 @@
-'use client';
-// SectionNav는 'use client' 모듈이다 — arch-guard R2 대응(vitest에서는 no-op).
-
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { SectionNav } from '../SectionNav';
 import { I18nProvider } from '@/lib/i18n/provider';
-import { SECTIONS, sectionPath } from '@/lib/sections';
 import { t } from '@/lib/i18n/t';
+import { SECTIONS, sectionPath } from '@/lib/sections';
 import type { Locale } from '@/lib/i18n/constants';
 
 /**
- * API 경계: 네트워크 호출 없음. jsdom 미구현 브라우저 API만 스텁한다.
- * 검증 범위 밖 — IntersectionObserver의 실제 교차 판정(rootMargin -92px), prefers-reduced-motion
- * 실제 질의, 실제 스크롤 위치. 활성 항목 추적은 e2e [AC-6.1](@nightly)이 브라우저에서 본다.
+ * API 경계: 해당 없음. jsdom에 없는 브라우저 API(IntersectionObserver·matchMedia·scrollIntoView)만 대역으로 둔다.
+ * 실제 스크롤 위치·활성 항목 추종은 E2E [AC-6.1]. 셀렉터: 1 getByRole('navigation' | 'link').
  */
-const scrollIntoView = vi.fn();
+type IOCallback = (entries: Partial<IntersectionObserverEntry>[]) => void;
+let observerCallback: IOCallback | null = null;
+let reduceMotion = false;
+const scrolled: Array<{ id: string; options: ScrollIntoViewOptions | undefined }> = [];
 
-beforeAll(() => {
+beforeEach(() => {
+  observerCallback = null;
+  reduceMotion = false;
+  scrolled.length = 0;
+  window.history.replaceState(null, '', '/');
+
   vi.stubGlobal(
     'IntersectionObserver',
     class {
+      constructor(callback: IOCallback) {
+        observerCallback = callback;
+      }
       observe() {}
       unobserve() {}
       disconnect() {}
@@ -29,128 +37,122 @@ beforeAll(() => {
     }
   );
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: false,
+    matches: query.includes('reduce') && reduceMotion,
     media: query,
-    onchange: null,
-    addListener() {},
-    removeListener() {},
     addEventListener() {},
     removeEventListener() {},
-    dispatchEvent: () => false,
   }));
-  Element.prototype.scrollIntoView = scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+    scrolled.push({ id: this.id, options: typeof options === 'object' ? options : undefined });
+  };
 });
 
-function renderNav(locale: Locale = 'ko', url = '/') {
-  window.history.replaceState({}, '', url);
-  return render(
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** 목차 + 실제 섹션 요소를 함께 그린다(SectionNav는 document에서 섹션을 찾는다) */
+function renderNav(locale: Locale = 'ko') {
+  const view = render(
     <I18nProvider locale={locale}>
       <SectionNav />
-      {/* 실제 페이지처럼 섹션 앵커를 함께 둔다 — 없으면 스크롤·포커스 경로가 전혀 돌지 않는다 */}
       {SECTIONS.map((section) => (
-        <section key={section.id} id={section.id}>
-          {section.id}
-        </section>
+        <section key={section.id} id={section.id} aria-label={section.id} />
       ))}
     </I18nProvider>
   );
+  const nav = screen.getByRole('navigation', { name: t(locale, 'nav.sections') });
+  return { nav, unmount: view.unmount, link: (id: string) => within(nav).getByRole('link', { name: t(locale, SECTIONS.find((s) => s.id === id)!.labelKey) }) };
 }
 
-const sectionLink = (locale: Locale, id: string) =>
-  screen.getByRole('link', { name: t(locale, SECTIONS.find((s) => s.id === id)!.labelKey) });
-
-/**
- * 클릭 후 "컴포넌트가 기본 동작을 막았는가"를 그대로 보고한다.
- * document 리스너는 React(컨테이너)보다 뒤에 버블로 도달하므로 컴포넌트의 판단을 읽을 수 있고,
- * 여기서 preventDefault를 걸어 jsdom이 실제 내비게이션을 시도하지 않게 한다.
- */
-function clickAndReportPrevented(el: HTMLElement, init: MouseEventInit = {}) {
-  let preventedByComponent = false;
-  const guard = (event: Event) => {
-    preventedByComponent = event.defaultPrevented;
-    event.preventDefault();
-  };
-  document.addEventListener('click', guard);
-  fireEvent.click(el, { bubbles: true, cancelable: true, ...init });
-  document.removeEventListener('click', guard);
-  return preventedByComponent;
-}
-
-beforeEach(() => {
-  scrollIntoView.mockClear();
-  window.history.replaceState({}, '', '/');
-});
-
-describe('SectionNav — 링크는 진짜 링크다', () => {
-  it('[AC-18.1] 모든 목차 항목이 로케일에 맞는 실제 href를 갖는다', () => {
-    // 크롤러와 "새 탭으로 열기"가 성립하려면 href가 실재해야 한다
-    renderNav('ko');
-    for (const section of SECTIONS) {
-      expect(sectionLink('ko', section.id)).toHaveAttribute('href', sectionPath('ko', section.id));
+describe('SectionNav — 링크', () => {
+  it('[AC-6.6] 목차 링크는 SECTIONS 순서이고 href는 로케일 섹션 주소다', () => {
+    for (const locale of ['ko', 'en'] as const) {
+      const { nav, unmount } = renderNav(locale);
+      const links = within(nav).getAllByRole('link');
+      expect(links.map((link) => link.textContent)).toEqual(SECTIONS.map((s) => t(locale, s.labelKey)));
+      expect(links.map((link) => link.getAttribute('href'))).toEqual(SECTIONS.map((s) => sectionPath(locale, s.id)));
+      unmount();
     }
   });
 
-  it('[AC-18.2] 영어에서는 /en 접두사가 붙은 href를 만든다', () => {
-    renderNav('en', '/en');
-    for (const section of SECTIONS) {
-      expect(sectionLink('en', section.id)).toHaveAttribute('href', sectionPath('en', section.id));
-    }
-  });
-});
-
-describe('SectionNav — 클릭 처리', () => {
-  it('[AC-18.3] 평범한 클릭은 기본 동작을 막고 pushState로 URL만 갱신한다', () => {
+  it('[AC-6.7] 일반 클릭은 history만 바꾸고 섹션으로 스크롤·포커스하며, 동작 줄이기 설정이면 즉시 이동한다', async () => {
+    const user = userEvent.setup();
     const pushState = vi.spyOn(window.history, 'pushState');
-    renderNav('ko');
+    const { link } = renderNav();
 
-    const prevented = clickAndReportPrevented(sectionLink('ko', 'career'));
-
-    expect(prevented).toBe(true);
-    // 같은 정적 페이지의 쿼리만 바뀌므로 RSC 왕복이 없어야 한다
-    expect(pushState).toHaveBeenCalledWith(null, '', sectionPath('ko', 'career'));
-    pushState.mockRestore();
-  });
-
-  it('[AC-18.4] 수식키 클릭은 기본 동작을 보존한다 (새 탭으로 열기)', () => {
-    const pushState = vi.spyOn(window.history, 'pushState');
-    renderNav('ko');
-
-    for (const modifier of [
-      { metaKey: true },
-      { ctrlKey: true },
-      { shiftKey: true },
-      { altKey: true },
-    ]) {
-      const prevented = clickAndReportPrevented(sectionLink('ko', 'career'), modifier);
-      expect(prevented).toBe(false);
-    }
-
-    expect(pushState).not.toHaveBeenCalled();
-    pushState.mockRestore();
-  });
-
-  it('[AC-18.5] 이동 후 포커스가 대상 섹션으로 옮겨간다', () => {
-    renderNav('ko');
-
-    clickAndReportPrevented(sectionLink('ko', 'career'));
-
+    await user.click(link('career'));
+    expect(pushState).toHaveBeenCalledWith(null, '', '/?tab=career');
+    expect(scrolled.at(-1)).toEqual({ id: 'career', options: { behavior: 'smooth', block: 'start' } });
     // 해시 링크가 하던 포커스 이동을 대신한다 — 없으면 키보드 사용자가 목차에 갇힌다
-    const target = document.getElementById('career');
-    expect(target).toHaveAttribute('tabindex', '-1');
-    expect(target).toHaveFocus();
-    expect(scrollIntoView).toHaveBeenCalled();
+    const section = document.getElementById('career')!;
+    expect(section).toHaveFocus();
+    expect(section).toHaveAttribute('tabindex', '-1');
+
+    reduceMotion = true;
+    await user.click(link('faq'));
+    expect(scrolled.at(-1)).toEqual({ id: 'faq', options: { behavior: 'auto', block: 'start' } });
+  });
+
+  it('[AC-6.8] 수정키 클릭은 막지 않고 브라우저 기본 동작(새 탭 열기)에 맡긴다', () => {
+    const pushState = vi.spyOn(window.history, 'pushState');
+    const { link } = renderNav();
+    // jsdom의 링크 이동을 끄되, 컴포넌트가 막았는지는 그 전에 기록한다(React 핸들러가 먼저 돈다)
+    const prevented: boolean[] = [];
+    const record = (event: MouseEvent) => {
+      prevented.push(event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener('click', record);
+
+    for (const modifier of ['metaKey', 'ctrlKey', 'shiftKey', 'altKey'] as const) {
+      fireEvent.click(link('projects'), { [modifier]: true });
+    }
+    window.removeEventListener('click', record);
+
+    expect(prevented).toEqual([false, false, false, false]);
+    expect(pushState).not.toHaveBeenCalled();
+    expect(scrolled).toHaveLength(0);
   });
 });
 
-describe('SectionNav — URL과의 동기화', () => {
-  it('[AC-18.6] ?tab이 섹션을 가리키면 진입 시 그 섹션으로 이동한다', () => {
-    renderNav('ko', sectionPath('ko', 'career'));
-    expect(document.getElementById('career')).toHaveFocus();
+describe('SectionNav — URL·스크롤 위치', () => {
+  it('[AC-6.9] 진입·popstate 시 ?tab=<섹션>으로 스크롤하고 chat이나 모르는 값은 무시한다', () => {
+    window.history.replaceState(null, '', '/?tab=faq');
+    renderNav();
+    expect(scrolled.map((entry) => entry.id)).toEqual(['faq']);
+
+    act(() => {
+      window.history.pushState(null, '', '/?tab=study');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(scrolled.map((entry) => entry.id)).toEqual(['faq', 'study']);
+
+    for (const url of ['/?tab=chat', '/?tab=unknown', '/']) {
+      act(() => {
+        window.history.pushState(null, '', url);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    }
+    expect(scrolled.map((entry) => entry.id)).toEqual(['faq', 'study']);
   });
 
-  it('[AC-18.7] ?tab=chat은 섹션이 아니므로 이동하지 않는다', () => {
-    // chat은 예약어다 — 섹션으로 오인하면 챗 탭 진입 때마다 본문이 튄다
-    renderNav('ko', '/?tab=chat');
-    expect(scrollIntoView).not.toHaveBeenCalled();
+  it('[AC-6.10] 화면에 들어온 섹션 중 가장 위쪽이 현재 항목(aria-current)이 된다', () => {
+    const { link } = renderNav();
+    expect(link('about')).toHaveAttribute('aria-current', 'true');
+
+    act(() =>
+      observerCallback!([
+        { isIntersecting: true, target: document.getElementById('projects')!, boundingClientRect: { top: 400 } as DOMRect },
+        { isIntersecting: true, target: document.getElementById('career')!, boundingClientRect: { top: 120 } as DOMRect },
+        { isIntersecting: false, target: document.getElementById('about')!, boundingClientRect: { top: -300 } as DOMRect },
+      ])
+    );
+
+    expect(link('career')).toHaveAttribute('aria-current', 'true');
+    for (const id of ['about', 'projects', 'study', 'faq', 'contact']) {
+      expect(link(id)).not.toHaveAttribute('aria-current');
+    }
   });
 });

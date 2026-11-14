@@ -1,101 +1,134 @@
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { setupServer } from 'msw/node';
-import { streamChatResponse, type ChatMessage } from '../groq';
-import { tList } from '@/lib/i18n/t';
-import { streamOk, type SentCompletion } from './fixtures/groq';
+import { isChatConfigured, streamChatResponse, type ChatMessage } from '../groq';
+import { chunk, fixtures, groqError, groqStreamOk, type SentCompletion } from './fixtures/groq';
 
 /**
- * API 경계: ① 네트워크 인터셉터(MSW) — groq-sdk가 보내는 HTTP 요청을 가로채 **보낸 본문**을 관측한다.
- * `trimHistory`는 export하지 않는다(제품 코드 무변경) — 예산 규칙은 상류로 실제로 나간 messages로 본다.
- * fixture는 ③ 스키마 유도 [실측 캡처 아님] — ./fixtures/README.md.
- * 검증 범위 밖: Groq 응답 형식 drift, 실제 토크나이저 기준 토큰 수(여기서는 글자 수 예산만 본다, ADR 0008).
+ * API 경계: ① 네트워크 인터셉터(MSW). 실제 Groq로 나가지 않는다 — 처리되지 않은 요청은 에러로 만든다.
+ * fixture: ③ 스키마 유도 [실측 캡처 아님] — ./fixtures/README.md. 셀렉터: 해당 없음(비-DOM).
+ * mock 통과는 Groq 연동 검증이 아니다(연동 확인은 E2E @e2e-live 수동 실행뿐).
  */
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterAll(() => server.close());
-beforeEach(() => vi.stubEnv('GROQ_API_KEY', 'test-groq-key'));
 afterEach(() => {
   server.resetHandlers();
   vi.unstubAllEnvs();
 });
+afterAll(() => server.close());
 
-const turn = (role: 'user' | 'assistant', content: string): ChatMessage => ({ role, content });
+const withKey = () => vi.stubEnv('GROQ_API_KEY', 'test-key');
 
-const chunk = (choices: unknown[]) => ({
-  id: 'chatcmpl-fixture',
-  object: 'chat.completion.chunk',
-  created: 0,
-  model: 'fixture-model',
-  choices,
-});
-
-/** 스트림을 끝까지 읽고, 상류로 나간 요청 본문(과 그중 히스토리 부분)을 함께 돌려준다 */
-async function send(message: string, history: ChatMessage[], events?: unknown[]) {
-  let sent: SentCompletion | undefined;
-  server.use(streamOk((body) => (sent = body), events));
-  const text = await new Response(await streamChatResponse(message, history, 'ko')).text();
-  return { text, sent: sent!, history: sent!.messages.slice(1, -1) };
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<string> {
+  return new Response(stream).text();
 }
 
-describe('streamChatResponse — 히스토리 예산 (ADR 0008, 무료 티어 8,000 TPM)', () => {
-  it('[AC-36.1] 히스토리가 6턴을 넘으면 상류에는 최근 6턴만 보낸다', async () => {
-    const history = Array.from({ length: 8 }, (_, i) => turn(i % 2 ? 'assistant' : 'user', `턴${i + 1}`));
+/** 요청 본문을 잡아 두는 성공 핸들러를 건다 */
+function captureRequest(events?: unknown[]) {
+  const sent: SentCompletion[] = [];
+  server.use(groqStreamOk((body) => sent.push(body), events));
+  return sent;
+}
 
-    const { history: sentHistory } = await send('이번 질문', history);
+describe('Groq 스트리밍 — 구성', () => {
+  it('[AC-5.32] 키가 없으면 미구성으로 보고, 상류를 부르지 않고 거부한다', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
+    const sent = captureRequest();
 
-    expect(sentHistory.map((m) => m.content)).toEqual(['턴3', '턴4', '턴5', '턴6', '턴7', '턴8']);
-  });
+    expect(isChatConfigured()).toBe(false);
+    await expect(streamChatResponse('안녕', [])).rejects.toThrow('GROQ_API_KEY');
+    expect(sent).toHaveLength(0);
 
-  it('[AC-36.2] 히스토리 총량은 2,000자 이하이고, 오래된 턴부터 버리며 시간 순서는 유지한다', async () => {
-    const oldest = turn('user', '가'.repeat(900));
-    const middle = turn('assistant', '나'.repeat(900));
-    const newest = turn('user', '다'.repeat(900));
-
-    const { history: sentHistory } = await send('이번 질문', [oldest, middle, newest]);
-
-    expect(sentHistory.reduce((sum, m) => sum + m.content.length, 0)).toBeLessThanOrEqual(2000);
-    // 최근 두 턴은 온전히, 시간 순서대로 남는다
-    expect(sentHistory.slice(-2)).toEqual([middle, newest]);
-    // 줄어든(또는 빠진) 것은 가장 오래된 턴이다 — 어떻게 줄이는지는 AC 밖이라 단언하지 않는다
-    expect(sentHistory.slice(0, -2).every((m) => m.content.length < oldest.content.length)).toBe(true);
-  });
-
-  it('[AC-36.3] 이전 사용자 발화에만 있는 대상도 프롬프트 상세 본문 선택에 반영된다', async () => {
-    // 상세 본문에만 실리는 표지 — MSW 항목의 첫 불릿(색인에는 제목·앵커만 있다, AC-41.5)
-    const mswDetail = tList('ko', 'career.companies.wadiz.items.msw.points')[0];
-    const followUp = '그거 더 자세히 알려줘';
-
-    const alone = await send(followUp, []);
-    const afterMention = await send(followUp, [turn('user', 'MSW 도입 이야기'), turn('assistant', '네, 설명드릴게요.')]);
-
-    // 메타모픽: 앞 턴의 언급만 더했을 때 그 대상의 상세 본문이 새로 실린다
-    expect(alone.sent.messages[0].content).not.toContain(mswDetail);
-    expect(afterMention.sent.messages[0].content).toContain(mswDetail);
+    withKey();
+    expect(isChatConfigured()).toBe(true);
   });
 });
 
-describe('streamChatResponse — 스트림 변환', () => {
-  it('[AC-36.4] 텍스트가 없는 청크(role·빈 delta·choices 없음·종료)는 아무것도 내보내지 않는다', async () => {
-    const { text } = await send('안녕하세요', [], [
-      chunk([{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }]),
-      chunk([{ index: 0, delta: {}, finish_reason: null }]),
-      chunk([]),
-      chunk([{ index: 0, delta: {}, finish_reason: 'stop' }]),
-    ]);
+describe('Groq 스트리밍 — 상류로 보내는 대화', () => {
+  it('[AC-5.33] system → 최근 히스토리 → 이번 메시지 순으로 보내고, user가 아닌 역할은 assistant로 보낸다', async () => {
+    withKey();
+    const sent = captureRequest();
+    const history: ChatMessage[] = [
+      { role: 'user', content: '첫 질문' },
+      { role: 'assistant', content: '첫 답' },
+      { role: 'model', content: '이상한 역할의 답' },
+    ];
 
-    expect(text).toBe('');
+    await readAll(await streamChatResponse('두 번째 질문', history, 'ko'));
+
+    const { messages, stream } = sent[0];
+    expect(stream).toBe(true);
+    expect(messages[0].role).toBe('system');
+    expect(messages.slice(1)).toEqual([
+      { role: 'user', content: '첫 질문' },
+      { role: 'assistant', content: '첫 답' },
+      { role: 'assistant', content: '이상한 역할의 답' },
+      { role: 'user', content: '두 번째 질문' },
+    ]);
   });
 
-  it('[AC-36.5] 상류 스트림이 중간에 실패하면 반환 스트림도 오류로 끝난다', async () => {
-    server.use(
-      streamOk(undefined, [
-        chunk([{ index: 0, delta: { content: '앞부분' }, finish_reason: null }]),
-        { error: { message: 'stream interrupted', type: 'server_error' } },
+  it('[AC-5.34] 히스토리는 최근 6턴·총 2,000자 안에서 최근 것부터 남기고 시간 순서를 지킨다', async () => {
+    withKey();
+    const sent = captureRequest();
+
+    // 턴 수 상한: 8턴 중 최근 6턴만
+    const eight: ChatMessage[] = Array.from({ length: 8 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: `턴${i}`,
+    }));
+    await readAll(await streamChatResponse('지금', eight));
+    expect(sent[0].messages.slice(1, -1).map((m) => m.content)).toEqual(['턴2', '턴3', '턴4', '턴5', '턴6', '턴7']);
+
+    // 글자 상한: 1,500자 세 턴 → 가장 최근 턴은 온전히, 그 앞은 남은 예산만큼, 가장 오래된 턴은 버린다
+    const long: ChatMessage[] = ['A', 'B', 'C'].map((letter, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: letter.repeat(1500),
+    }));
+    await readAll(await streamChatResponse('지금', long));
+    const kept = sent[1].messages.slice(1, -1).map((m) => m.content);
+
+    expect(kept.at(-1)).toBe('C'.repeat(1500));
+    expect(kept.some((content) => content.includes('A'))).toBe(false);
+    expect(kept.join('').length).toBeLessThanOrEqual(2000);
+    // 순서: B(잘린 앞 턴)가 C보다 앞
+    expect(kept[0].startsWith('B')).toBe(true);
+  });
+
+  it('[AC-5.35] 상세 본문은 이번 질문만이 아니라 앞선 사용자 발화까지 보고 고른다', async () => {
+    withKey();
+    const sent = captureRequest();
+
+    await readAll(await streamChatResponse('그거 더 자세히 알려줘', []));
+    await readAll(
+      await streamChatResponse('그거 더 자세히 알려줘', [
+        { role: 'user', content: 'MSW 도입 경험이 있나요?' },
+        { role: 'assistant', content: '네, 있습니다.' },
       ])
     );
 
-    const stream = await streamChatResponse('안녕하세요', [], 'ko');
+    const [withoutContext, withContext] = sent.map((body) => body.messages[0].content);
+    expect(withoutContext).not.toContain('anchor: /career/wadiz#msw');
+    expect(withContext).toContain('anchor: /career/wadiz#msw');
+  });
+});
 
-    await expect(new Response(stream).text()).rejects.toThrow();
+describe('Groq 스트리밍 — 응답', () => {
+  it('[AC-5.36] 상류 SSE의 텍스트 델타를 순서대로 이어 붙인 바이트 스트림을 돌려준다', async () => {
+    withKey();
+    // 역할만 있는 첫 청크·빈 델타·종료 청크는 텍스트가 없으므로 건너뛰어야 한다
+    captureRequest([fixtures.ok200.chunks[0], chunk('첫째 '), chunk(''), chunk('둘째'), fixtures.ok200.chunks[3]]);
+
+    const text = await readAll(await streamChatResponse('안녕', []));
+    expect(text).toBe('첫째 둘째');
+  });
+
+  it('[AC-5.37] 상류 오류는 호출자에게 거부로 전파되고 메시지에 상태 코드가 남는다', async () => {
+    withKey();
+
+    // 라우트는 이 메시지의 '429'로 쿼터 초과를 판별한다(app/api/chat/route.ts) — 그래서 상태 코드가 남아야 한다
+    server.use(groqError(429, fixtures.rateLimited429));
+    await expect(streamChatResponse('안녕', [])).rejects.toThrow(/429/);
+
+    server.use(groqError(500, fixtures.serverError500));
+    await expect(streamChatResponse('안녕', [])).rejects.toThrow(/500/);
   });
 });

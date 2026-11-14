@@ -1,117 +1,175 @@
 import { describe, it, expect } from 'vitest';
-import { buildHomeGraph, buildPersonSchema, buildFaqSchema, buildWorkListSchema } from '../schema';
-import { careers, faqIds, faqParams, personalProjects, presentations } from '@/helpers';
-import { t, hasTranslation } from '@/lib/i18n/t';
+import {
+  buildCareerGraph,
+  buildHomeGraph,
+  buildOrganizationSchema,
+  buildPersonSchema,
+} from '../schema';
+import { SITE_URL } from '../config';
+import { careers, experienceYears, faqIds, getCareerDetail, personalProjects, presentations } from '@/helpers';
+import { t } from '@/lib/i18n/t';
+import { blogHomeUrl, blogPostUrl } from '@/lib/blog';
 import { LOCALES } from '@/lib/i18n/constants';
 
-/** API 경계: 해당 없음 — 순수 투영 함수다(데이터 + i18n → JSON-LD). */
+/** API 경계: 해당 없음 — 데이터 + i18n → JSON-LD 투영. 셀렉터: 해당 없음(비-DOM). */
 
-interface Role {
-  '@type': string;
+type Node = Record<string, unknown> & { '@type'?: string; '@id'?: string };
+interface Role extends Node {
   roleName: string;
   startDate: string;
   endDate?: string;
   url: string;
-  worksFor?: { '@type': string };
-  alumniOf?: { '@type': string };
+  worksFor?: Node;
+  alumniOf?: Node;
 }
-interface PersonNode {
-  '@id': string;
-  worksFor: Role[];
-  alumniOf: Role[];
-}
-interface GraphNode {
+interface ListItem {
   '@type': string;
-  '@id'?: string;
-  mainEntity?: unknown;
+  position: number;
+  item: Node & { name: string; url?: string; author?: { '@id': string } };
 }
 
-const personOf = (locale: (typeof LOCALES)[number]) => buildPersonSchema(locale) as unknown as PersonNode;
-const slugOf = (role: Role) => role.url.split('/career/')[1];
+const graphOf = (graph: Record<string, unknown>) => graph['@graph'] as Node[];
+const nodeOfType = (nodes: Node[], type: string) => nodes.find((node) => node['@type'] === type)!;
+const refId = (value: unknown) => (value as { '@id': string })['@id'];
+const PLACEHOLDER = /\{\w+\}/;
 
-describe('JSON-LD Person — 엔티티 식별', () => {
-  it('[AC-37.1] Person @id는 로케일별로 다르고, 같은 로케일 그래프의 참조는 그 로케일의 Person을 가리킨다', () => {
-    const ko = personOf('ko')['@id'];
-    const en = personOf('en')['@id'];
-    expect(ko).toMatch(/\/#person$/);
-    expect(en).toMatch(/\/en#person$/);
-    expect(ko).not.toBe(en);
+describe('JSON-LD — Person 엔티티', () => {
+  it('[AC-12.1] Person @id는 로케일별로 분리되고 그래프의 참조는 같은 로케일 Person을 가리킨다', () => {
+    const koId = buildPersonSchema('ko')['@id'];
+    const enId = buildPersonSchema('en')['@id'];
+    expect(koId).toBe(`${SITE_URL}/#person`);
+    expect(enId).toBe(`${SITE_URL}/en#person`);
 
     for (const locale of LOCALES) {
-      const graph = buildHomeGraph(locale)['@graph'] as GraphNode[];
-      const person = graph.find((node) => node['@type'] === 'Person');
-      const profile = graph.find((node) => node['@type'] === 'ProfilePage');
-      expect(profile?.mainEntity).toEqual({ '@id': person?.['@id'] });
+      const nodes = graphOf(buildHomeGraph(locale));
+      const personId = nodeOfType(nodes, 'Person')['@id'];
+      const website = nodeOfType(nodes, 'WebSite');
+      const profilePage = nodeOfType(nodes, 'ProfilePage');
+      const works = nodeOfType(nodes, 'ItemList').itemListElement as ListItem[];
+
+      expect([refId(website.author), refId(website.publisher)]).toEqual([personId, personId]);
+      expect([refId(profilePage.about), refId(profilePage.mainEntity)]).toEqual([personId, personId]);
+      expect(refId(profilePage.isPartOf)).toBe(website['@id']);
+      for (const { item } of works) expect(item.author?.['@id']).toBe(personId);
     }
+  });
+
+  it('[AC-12.2] 재직 이력은 OrganizationRole로 감싸 재직 중은 worksFor, 퇴사는 alumniOf에 넣는다', () => {
+    const person = buildPersonSchema('ko') as { worksFor: Role[]; alumniOf: Role[] };
+    const current = careers.filter((company) => !company.endDate);
+    const former = careers.filter((company) => !!company.endDate);
+
+    expect(person.worksFor).toHaveLength(current.length);
+    expect(person.alumniOf).toHaveLength(former.length);
+
+    const check = (role: Role, slug: string, relation: 'worksFor' | 'alumniOf') => {
+      const company = getCareerDetail(slug)!;
+      expect(role['@type']).toBe('OrganizationRole');
+      // 대표 직함이 아니라 회사별 역할 — 임베디드·윈도우 앱처럼 회사마다 다르다
+      expect(role.roleName).toBe(t('ko', `career.companies.${slug}.role`));
+      expect(role.startDate).toBe(company.startDate);
+      expect(role.endDate).toBe(company.endDate);
+      expect(role.url).toBe(`${SITE_URL}/career/${slug}`);
+      expect(role[relation]).toMatchObject({ '@type': 'Organization', name: company.legalName });
+    };
+    person.worksFor.forEach((role, i) => check(role, current[i].slug, 'worksFor'));
+    person.alumniOf.forEach((role, i) => check(role, former[i].slug, 'alumniOf'));
+
+    expect(new Set([...person.worksFor, ...person.alumniOf].map((role) => role.roleName)).size).toBeGreaterThan(1);
   });
 });
 
-describe('JSON-LD Person — 재직 이력 (Role 패턴)', () => {
-  it('[AC-37.2] 재직 중인 회사는 worksFor, 퇴사한 회사는 alumniOf에 OrganizationRole로 들어가고 roleName은 회사별 역할이다', () => {
-    for (const locale of LOCALES) {
-      const person = personOf(locale);
-      const current = person.worksFor.map(slugOf);
-      const former = person.alumniOf.map(slugOf);
-
-      // 분할 불변식: 모든 회사가 정확히 한 번, endDate 유무에 맞는 쪽에 있다
-      expect([...current, ...former].sort()).toEqual(careers.map((c) => c.slug).sort());
-      for (const slug of current) expect(careers.find((c) => c.slug === slug)?.endDate).toBeUndefined();
-      for (const slug of former) expect(careers.find((c) => c.slug === slug)?.endDate).toBeDefined();
-
-      for (const role of [...person.worksFor, ...person.alumniOf]) {
-        expect(role['@type']).toBe('OrganizationRole');
-        expect(role.roleName).toBe(t(locale, `career.companies.${slugOf(role)}.role`));
-      }
-      // Role 패턴: Role 안에서 같은 관계 속성을 다시 지정한다
-      for (const role of person.worksFor) expect(role.worksFor?.['@type']).toBe('Organization');
-      for (const role of person.alumniOf) expect(role.alumniOf?.['@type']).toBe('Organization');
-    }
+describe('JSON-LD — 홈 그래프', () => {
+  it('[AC-12.3] 홈 그래프는 schema.org 아래 WebSite·ProfilePage·Person·FAQPage·ItemList를 담는다', () => {
+    const graph = buildHomeGraph('ko');
+    expect(graph['@context']).toBe('https://schema.org');
+    expect(graphOf(graph).map((node) => node['@type'])).toEqual([
+      'WebSite',
+      'ProfilePage',
+      'Person',
+      'FAQPage',
+      'ItemList',
+    ]);
   });
 
-  it('[AC-37.3] Role의 startDate·endDate는 ISO 8601이고, 퇴사한 회사만 endDate를 가진다', () => {
-    const ISO_DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
-    const person = personOf('ko');
-
-    for (const role of person.worksFor) {
-      expect(role.startDate).toMatch(ISO_DATE);
-      expect(role.endDate).toBeUndefined();
-    }
-    for (const role of person.alumniOf) {
-      expect(role.startDate).toMatch(ISO_DATE);
-      expect(role.endDate).toMatch(ISO_DATE);
-    }
-  });
-});
-
-describe('JSON-LD FAQPage · ItemList — 화면과 같은 문구', () => {
-  it('[AC-37.4] FAQPage 답변이 화면 FAQ 문구와 같고 자리표시자가 남지 않는다', () => {
+  it('[AC-12.4] FAQPage 질문은 faqIds 순서·개수와 같고 답변에 자리표시자가 남지 않는다', () => {
     for (const locale of LOCALES) {
-      const questions = buildFaqSchema(locale).mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
+      const faq = nodeOfType(graphOf(buildHomeGraph(locale)), 'FAQPage');
+      const questions = faq.mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
 
       expect(questions.map((q) => q.name)).toEqual(faqIds.map((id) => t(locale, `faq.items.${id}.question`)));
-      questions.forEach((q, i) => {
-        // 화면(FaqSection)도 같은 키에 faqParams()를 주입해 그린다 — 같은 출처라 이 동등성만으로는 동어반복이므로
-        expect(q.acceptedAnswer.text).toBe(t(locale, `faq.items.${faqIds[i]}.answer`, faqParams()));
-        // 독립 오라클: 치환되지 않은 자리표시자가 구조화 데이터로 새지 않는다
-        expect(q.acceptedAnswer.text).not.toMatch(/\{\w+\}/);
-      });
+      for (const q of questions) expect(q.acceptedAnswer.text, q.name).not.toMatch(PLACEHOLDER);
+      expect(questions.map((q) => q.acceptedAnswer.text).join(' ')).toContain(String(experienceYears));
     }
   });
 
-  it('[AC-37.5] ItemList 항목 이름은 i18n 키가 아니라 화면 제목이다', () => {
-    const keys = [...personalProjects, ...presentations].map((entry) => entry.key);
+  it('[AC-12.5] ItemList는 프로젝트+발표 수를 numberOfItems로, 이름은 i18n 제목으로 싣는다', () => {
+    const keys = [...personalProjects.map((p) => p.key), ...presentations.map((p) => p.key)];
 
     for (const locale of LOCALES) {
-      const names = (buildWorkListSchema(locale).itemListElement as Array<{ item: { name: string } }>).map(
-        (element) => element.item.name
-      );
+      const list = nodeOfType(graphOf(buildHomeGraph(locale)), 'ItemList');
+      const items = list.itemListElement as ListItem[];
 
-      expect(names).toEqual(keys.map((key) => t(locale, `projects.items.${key}.title`)));
-      keys.forEach((key, i) => {
-        expect(hasTranslation(locale, `projects.items.${key}.title`)).toBe(true);
-        // 과거 버그: 'harness' 같은 키 문자열이 화면 제목 대신 이름으로 나갔다
-        expect(names[i]).not.toBe(key);
-      });
+      expect(list.numberOfItems).toBe(keys.length);
+      expect(items.map((entry) => entry.position)).toEqual(keys.map((_, i) => i + 1));
+      expect(items.map((entry) => entry.item.name)).toEqual(
+        keys.map((key) => t(locale, `projects.items.${key}.title`))
+      );
+      // 과거 사고: 이름 자리에 i18n 키(`harness`)가 나가 화면 제목과 달랐다(references/seo-geo.md)
+      for (const entry of items) expect(keys).not.toContain(entry.item.name);
     }
+  });
+
+  /**
+   * ⚠️ 결함 의심 #1 — 데이터 한 곳 → 출력 네 곳 불일치.
+   * 화면(ProjectSection)과 llms.txt는 블로그 프로젝트를 로케일 블로그 홈으로, harness 발표를 로케일 블로그 글로
+   * 연결하지만, ItemList는 `project.url` / `presentation.url`만 읽어 두 항목의 url이 비어 있다(schema.ts buildWorkListSchema).
+   *
+   * KNOWN DEFECT — `it.fails`: 기대(인수조건)는 그대로 두고 "현재 실패함"을 기록한다. 버그를 초록으로 굳히는 것이 아니다.
+   * schema.ts가 고쳐지면 이 테스트가 빨갛게 바뀌어 알려 준다 → 그때 `.fails`를 지운다.
+   */
+  it.fails('[AC-12.6] ItemList의 모든 항목은 화면과 같은 방문 URL을 가진다', () => {
+    for (const locale of LOCALES) {
+      const items = (nodeOfType(graphOf(buildHomeGraph(locale)), 'ItemList').itemListElement as ListItem[]).map(
+        (entry) => entry.item
+      );
+      const byName = (key: string) => items.find((item) => item.name === t(locale, `projects.items.${key}.title`))!;
+
+      for (const item of items) expect(item.url, item.name).toBeTruthy();
+      expect(byName('blog').url).toBe(blogHomeUrl(locale));
+      const harness = presentations.find((p) => p.key === 'harness')!;
+      expect(byName('harness').url).toBe(blogPostUrl(locale, harness.blogSlug!));
+    }
+  });
+});
+
+describe('JSON-LD — 경력 상세', () => {
+  it('[AC-12.7] hasPart는 항목마다 페이지#id를, 브레드크럼은 홈 → 경력 섹션 → 회사 순서를 가진다', () => {
+    const wadiz = getCareerDetail('wadiz')!;
+    const nodes = graphOf(buildCareerGraph(wadiz, 'en'));
+    const page = nodeOfType(nodes, 'WebPage');
+    const breadcrumb = nodeOfType(nodes, 'BreadcrumbList');
+    const pageUrl = `${SITE_URL}/en/career/wadiz`;
+
+    expect((page.hasPart as Node[]).map((part) => part['@id'])).toEqual(
+      wadiz.items.map((item) => `${pageUrl}#${item.id}`)
+    );
+    expect(refId(page.mainEntity)).toBe(nodeOfType(nodes, 'Person')['@id']);
+
+    // 화면 브레드크럼 링크와 같은 주소여야 한다 — 경력 섹션은 해시가 아니라 ?tab=career다
+    expect(breadcrumb.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: t('en', 'nav.home'), item: `${SITE_URL}/en` },
+      { '@type': 'ListItem', position: 2, name: t('en', 'career.title'), item: `${SITE_URL}/en?tab=career` },
+      { '@type': 'ListItem', position: 3, name: t('en', 'career.companies.wadiz.title'), item: pageUrl },
+    ]);
+  });
+
+  it('[AC-12.8] Organization은 법인명을 name으로 쓰고 회사 URL이 없으면 url을 생략한다', () => {
+    const wadiz = buildOrganizationSchema(getCareerDetail('wadiz')!, 'ko');
+    expect(wadiz).toMatchObject({ '@type': 'Organization', name: 'Wadiz', url: 'https://www.wadiz.kr' });
+
+    const bluebird = buildOrganizationSchema(getCareerDetail('bluebird')!, 'en');
+    expect(bluebird.name).toBe('Bluebird Soft');
+    expect(bluebird).not.toHaveProperty('url');
   });
 });

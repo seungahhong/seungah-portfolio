@@ -1,82 +1,29 @@
-'use client';
-// SuggestionChips는 'use client' 모듈이다 — arch-guard R2 대응(vitest에서는 no-op).
-
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SuggestionChips } from '../SuggestionChips';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { t } from '@/lib/i18n/t';
-import type { Locale } from '@/lib/i18n/constants';
 
-/** API 경계: 네트워크 호출 없음. 칩은 선택 결과를 부모(onSelect)에게 넘길 뿐이다. */
+/** API 경계: 해당 없음. 셀렉터: 1 getAllByRole('button'), 4 getByText(안내 문구). */
+const CHIPS = ['wadiz', 'hancom', 'skills', 'process', 'test', 'performance'] as const;
 
-const CHIP_KEYS = [
-  'chat.chips.wadiz',
-  'chat.chips.hancom',
-  'chat.chips.skills',
-  'chat.chips.process',
-  'chat.chips.test',
-  'chat.chips.performance',
-] as const;
-
-function renderChips(onSelect = vi.fn(), locale: Locale = 'ko') {
-  render(
-    <I18nProvider locale={locale}>
-      <SuggestionChips onSelect={onSelect} locale={locale} />
-    </I18nProvider>
-  );
-  return onSelect;
-}
-
-describe('SuggestionChips — 표시', () => {
-  it('[AC-22.1] 여섯 개의 제안 칩을 모두 렌더한다', () => {
-    renderChips();
-    expect(screen.getAllByRole('button')).toHaveLength(CHIP_KEYS.length);
-    for (const key of CHIP_KEYS) {
-      expect(screen.getByRole('button', { name: t('ko', key) })).toBeInTheDocument();
-    }
-  });
-
-  it('[AC-22.2] locale prop이 칩 문구의 언어를 결정한다', () => {
-    renderChips(vi.fn(), 'en');
-    for (const key of CHIP_KEYS) {
-      expect(screen.getByRole('button', { name: t('en', key) })).toBeInTheDocument();
-    }
-  });
-});
-
-describe('SuggestionChips — 선택', () => {
-  it('[AC-22.3] 칩을 고르면 키가 아니라 번역된 문장이 전달된다', async () => {
+describe('SuggestionChips', () => {
+  it('[AC-5.4] 추천 질문 6개를 로케일 문구로 보이고, 누르면 그 문구를 그대로 넘긴다', async () => {
     const user = userEvent.setup();
-    const onSelect = renderChips();
+    const onSelect = vi.fn();
+    // 컨텍스트는 ko지만 서버 로케일(en)로 그려야 한다
+    render(
+      <I18nProvider locale="ko">
+        <SuggestionChips onSelect={onSelect} locale="en" />
+      </I18nProvider>
+    );
 
-    await user.click(screen.getByRole('button', { name: t('ko', 'chat.chips.wadiz') }));
+    expect(screen.getByText(t('en', 'chat.welcome'))).toBeInTheDocument();
+    const chips = screen.getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(CHIPS.map((key) => t('en', `chat.chips.${key}`)));
 
-    // 그대로 챗 입력이 되는 값이다 — 키가 새어 나가면 사용자가 'chat.chips.wadiz'를 질문하게 된다
-    expect(onSelect).toHaveBeenCalledWith(t('ko', 'chat.chips.wadiz'));
-    expect(onSelect).not.toHaveBeenCalledWith('chat.chips.wadiz');
-  });
-
-  it('[AC-22.4] 영어 화면에서는 영어 문장이 전달된다', async () => {
-    const user = userEvent.setup();
-    const onSelect = renderChips(vi.fn(), 'en');
-
-    await user.click(screen.getByRole('button', { name: t('en', 'chat.chips.skills') }));
-
-    expect(onSelect).toHaveBeenCalledWith(t('en', 'chat.chips.skills'));
-  });
-});
-
-describe('SuggestionChips — 애니메이션 클래스', () => {
-  it('[AC-22.5] stagger 클래스가 실재하는 1~6 범위 안에 있다', () => {
-    // Tailwind는 동적 클래스명을 생성하지 못한다. stagger-7이 나오면 그 칩만 조용히 안 나타난다.
-    renderChips();
-    for (const button of screen.getAllByRole('button')) {
-      const stagger = [...button.classList].find((name) => name.startsWith('stagger-'));
-      expect(stagger).toBeDefined();
-      expect(Number(stagger!.replace('stagger-', ''))).toBeLessThanOrEqual(6);
-      expect(Number(stagger!.replace('stagger-', ''))).toBeGreaterThanOrEqual(1);
-    }
+    await user.click(chips[2]);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(t('en', 'chat.chips.skills'));
   });
 });

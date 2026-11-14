@@ -1,104 +1,86 @@
-'use client';
-// ChatTab은 'use client' 모듈이다 — arch-guard R2 대응(vitest에서는 no-op).
-
-import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
 import { ChatTab } from '../ChatTab';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { t } from '@/lib/i18n/t';
-import type { Locale } from '@/lib/i18n/constants';
-
-/**
- * API 경계: mock · ① 네트워크 인터셉터(MSW). 실제 Groq로 나가지 않는다.
- * fixture 출처와 한계는 ./fixtures/README.md 참고 — ① 내부 라우트 계약(실측 근거 있음).
- */
+import { careers } from '@/helpers';
 import available from './fixtures/chat.get.200.available-true.json';
 import unavailable from './fixtures/chat.get.200.available-false.json';
 
-const CHAT_ENDPOINT = new URL('/api/chat', window.location.origin).toString();
-
+/**
+ * API 경계: ① MSW — 이 저장소의 /api/chat(GET 가용성·POST 스트림). fixture: ③ 내부 라우트 코드 유도 [실측 캡처 아님].
+ * 실제 브라우저에서의 챗 왕복은 E2E [AC-5.9]~[AC-5.11]. 셀렉터: 1 getByRole('textbox' | 'button' | 'link' | 'heading'), 4 getByText.
+ */
+const CHAT = new URL('/api/chat', window.location.origin).toString();
 const server = setupServer();
-/** 가용성 조회가 실제로 끝났는지 세어 둔다 — "아직 응답 전이라 통과"라는 가짜 초록을 막는다 */
-let mockedResponses = 0;
-
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
-  server.events.on('response:mocked', () => {
-    mockedResponses += 1;
-  });
+  // 메시지가 쌓이면 맨 아래로 스크롤한다 — jsdom에는 scrollIntoView가 없다
+  Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => server.resetHandlers());
-afterAll(() => {
-  server.events.removeAllListeners();
-  server.close();
-});
-beforeEach(() => {
-  mockedResponses = 0;
-});
+afterAll(() => server.close());
 
-function renderTab(body: { available: boolean }, locale: Locale = 'ko') {
-  server.use(http.get(CHAT_ENDPOINT, () => HttpResponse.json(body)));
-  render(
-    <I18nProvider locale={locale}>
-      <ChatTab locale={locale} />
+const reply = (text: string) =>
+  http.post(CHAT, () => new HttpResponse(text, { headers: { 'content-type': 'text/plain; charset=utf-8' } }));
+
+function renderTab() {
+  return render(
+    <I18nProvider locale="ko">
+      <ChatTab locale="ko" />
     </I18nProvider>
   );
 }
 
-const input = () => screen.getByRole('textbox');
-const notice = (locale: Locale = 'ko') => screen.queryByText(t(locale, 'chat.unavailable'));
-
-describe('ChatTab — 자격증명 축소 계약 (ADR 0005)', () => {
-  it('[AC-25.1] 챗을 쓸 수 없으면 안내를 띄우고 입력을 막는다', async () => {
-    renderTab(unavailable);
-
+describe('ChatTab', () => {
+  it('[AC-5.14] 챗을 쓸 수 없으면 비활성 안내를 띄우고 입력을 막는다', async () => {
+    server.use(http.get(CHAT, () => HttpResponse.json(unavailable)));
+    const off = renderTab();
     expect(await screen.findByText(t('ko', 'chat.unavailable'))).toBeInTheDocument();
-    expect(input()).toBeDisabled();
-  });
+    expect(screen.getByRole('textbox')).toBeDisabled();
+    off.unmount();
 
-  it('[AC-25.2] 챗을 쓸 수 있으면 안내 없이 입력이 열린다', async () => {
-    renderTab(available);
-
-    await waitFor(() => expect(mockedResponses).toBeGreaterThan(0));
-    expect(notice()).not.toBeInTheDocument();
-    expect(input()).not.toBeDisabled();
-  });
-
-  it('[AC-25.3] 가용성 조회가 실패해도 죽지 않고 비활성으로 떨어진다', async () => {
-    // 축소는 예외가 아니다 — 나머지 화면은 그대로 있어야 한다
-    server.use(http.get(CHAT_ENDPOINT, () => HttpResponse.error()));
-    render(
-      <I18nProvider locale="ko">
-        <ChatTab locale="ko" />
-      </I18nProvider>
+    let answered = false;
+    server.use(
+      http.get(CHAT, () => {
+        answered = true;
+        return HttpResponse.json(available);
+      })
     );
-
-    expect(await screen.findByText(t('ko', 'chat.unavailable'))).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })
-    ).toBeInTheDocument();
-  });
-});
-
-describe('ChatTab — 첫 화면', () => {
-  it('[AC-25.4] 대화가 없으면 환영 문구와 제안 칩을 보여준다', async () => {
-    renderTab(available);
-
-    expect(
-      await screen.findByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })
-    ).toBeInTheDocument();
-    expect(screen.getByText(t('ko', 'chat.tab.welcomeSubtitle'))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: t('ko', 'chat.chips.wadiz') })).toBeInTheDocument();
+    renderTab();
+    // 가용성 응답을 받은 뒤에도 입력이 열려 있어야 한다 — 응답 처리(json 파싱 → setState)까지 흘려보낸다
+    await waitFor(() => expect(answered).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByText(t('ko', 'chat.unavailable'))).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toBeEnabled();
   });
 
-  it('[AC-25.5] locale prop이 화면 언어를 결정한다', async () => {
-    renderTab(available, 'en');
+  it('[AC-5.15] 추천 질문을 누르면 대화가 시작되고 응답이 나타난다', async () => {
+    const user = userEvent.setup();
+    server.use(http.get(CHAT, () => HttpResponse.json(available)), reply('안녕하세요, 포트폴리오 도우미입니다.'));
+    renderTab();
 
-    expect(
-      await screen.findByRole('heading', { name: t('en', 'chat.tab.welcomeTitle') })
-    ).toBeInTheDocument();
-    expect(input()).toHaveAttribute('placeholder', t('en', 'chat.placeholder'));
+    const question = t('ko', 'chat.chips.skills');
+    await user.click(screen.getByRole('button', { name: question }));
+
+    expect(await screen.findByText('안녕하세요, 포트폴리오 도우미입니다.')).toBeInTheDocument();
+    expect(screen.getByText(question)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })).not.toBeInTheDocument();
+  });
+
+  it('[AC-5.16] 응답이 끝나면 직전 질문의 키워드에 맞는 경력 카드를 붙인다', async () => {
+    const user = userEvent.setup();
+    server.use(http.get(CHAT, () => HttpResponse.json(available)), reply('와디즈에서는 프론트엔드를 맡았습니다.'));
+    renderTab();
+
+    // '와디즈'는 경력 키워드다(lib/chat/keyword-detector.ts)
+    await user.click(screen.getByRole('button', { name: t('ko', 'chat.chips.wadiz') }));
+    await screen.findByText('와디즈에서는 프론트엔드를 맡았습니다.');
+
+    const details = await screen.findAllByRole('link', { name: t('ko', 'career.details') });
+    expect(details.map((link) => link.getAttribute('href'))).toEqual(careers.map((c) => `/career/${c.slug}`));
   });
 });

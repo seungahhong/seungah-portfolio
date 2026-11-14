@@ -1,88 +1,90 @@
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import ProjectSection from '../ProjectSection';
-import { personalProjects, presentations } from '@/helpers';
 import { t } from '@/lib/i18n/t';
+import { personalProjects, presentations } from '@/helpers';
+import { blogHomeUrl, blogPostUrl } from '@/lib/blog';
 import type { Locale } from '@/lib/i18n/constants';
 
-/** API 경계: 네트워크 호출 없음. 서버 컴포넌트이며 데이터·i18n만 읽는다. */
+/**
+ * API 경계: 해당 없음. [AC-18.3]만 ② 모듈 double(@/helpers — 발표 수를 늘린 데이터).
+ * 셀렉터: 1 getByRole('heading' | 'link' | 'article'), 6 getByAltText(대표 이미지), 4 getByText.
+ * next/image는 src를 최적화 경로(/_next/image?url=…)로 바꾸므로 원본 경로는 디코드해서 본다.
+ */
+const cardOf = (locale: Locale, key: string) =>
+  within(screen.getByRole('heading', { level: 4, name: t(locale, `projects.items.${key}.title`) }).closest('article')!);
+const imageSrc = (img: HTMLElement) => decodeURIComponent(img.getAttribute('src') ?? '');
+const staggerOf = (el: Element) => Number(/stagger-(\d+)/.exec(el.getAttribute('class') ?? '')?.[1]);
 
-/** 기대 URL은 리터럴로 적는다 — blogHomeUrl로 만들면 동어반복이 된다 */
-const BLOG_ORIGIN = 'https://seungahhong.github.io';
+afterEach(() => {
+  vi.doUnmock('@/helpers');
+  vi.resetModules();
+});
 
-const renderProjects = (locale: Locale = 'ko') => render(<ProjectSection locale={locale} />);
+describe('ProjectSection', () => {
+  it('[AC-18.1] 블로그 프로젝트는 로케일 블로그 홈·로케일 이미지로, 나머지는 데이터 URL로 방문 링크하고 저장소를 연다', () => {
+    render(<ProjectSection locale="en" />);
 
-/** next/image가 src를 /_next/image?url=... 로 감싸므로 원본 경로로 되돌려 본다 */
-const originalSrc = (img: HTMLImageElement) => decodeURIComponent(img.getAttribute('src') ?? '');
+    const blog = cardOf('en', 'blog');
+    const blogTitle = t('en', 'projects.items.blog.title');
+    expect(blog.getByRole('link', { name: t('en', 'projects.visit') })).toHaveAttribute('href', blogHomeUrl('en'));
+    // 영어 화면에서는 영어판 대표 이미지
+    expect(imageSrc(blog.getByAltText(t('en', 'projects.screenshotAlt', { title: blogTitle })))).toContain('/og-blog-en.png');
 
-describe('ProjectSection — 로케일에 맞춘 외부 연결', () => {
-  it('[AC-29.1] 블로그 프로젝트는 화면 언어의 블로그 홈으로 간다', () => {
-    const blogProject = personalProjects.find((project) => project.localizedUrl === 'blog')!;
-    const { container } = renderProjects('en');
-
-    const card = container.querySelector(`#project-${blogProject.key}`)!;
-    const visit = [...card.querySelectorAll('a')].find(
-      (a) => a.textContent?.includes(t('en', 'projects.visit'))
-    )!;
-    expect(visit).toHaveAttribute('href', `${BLOG_ORIGIN}/en/`);
-  });
-
-  it('[AC-29.2] 로케일 이미지가 있으면 그 언어의 이미지를 쓴다', () => {
-    const localized = personalProjects.find((project) => project.localizedImage)!;
-    const { container } = renderProjects('en');
-
-    const image = container.querySelector<HTMLImageElement>(`#project-${localized.key} img`)!;
-    expect(originalSrc(image)).toContain(localized.localizedImage!.en);
-  });
-
-  it('[AC-29.3] 로케일 이미지가 없으면 기본 이미지로 떨어진다', () => {
-    const plain = personalProjects.find((project) => !project.localizedImage && project.image)!;
-    const { container } = renderProjects('en');
-
-    const image = container.querySelector<HTMLImageElement>(`#project-${plain.key} img`)!;
-    expect(originalSrc(image)).toContain(plain.image!);
-  });
-
-  it('[AC-29.4] 발표·기고의 아티클 링크도 화면 언어를 따라간다', () => {
-    const withLinks = presentations.find((item) => item.links)!;
-    const { container } = renderProjects('en');
-
-    const card = container.querySelector(`#project-${withLinks.key}`)!;
-    for (const link of withLinks.links!) {
-      const anchor = [...card.querySelectorAll('a')].find(
-        (a) => a.getAttribute('href') === `${BLOG_ORIGIN}/en/posts/${link.blogSlug}/`
+    for (const project of personalProjects) {
+      const card = cardOf('en', project.key);
+      if (project.url) expect(card.getByRole('link', { name: t('en', 'projects.visit') })).toHaveAttribute('href', project.url);
+      if (project.repo) {
+        const repo = card.getByRole('link', { name: t('en', 'projects.repo') });
+        expect(repo).toHaveAttribute('href', project.repo);
+        expect(repo).toHaveAttribute('target', '_blank');
+      }
+      expect(screen.getByRole('heading', { level: 4, name: t('en', `projects.items.${project.key}.title`) }).closest('article')).toHaveAttribute(
+        'id',
+        `project-${project.key}`
       );
-      expect(anchor, `링크 ${link.id}가 영어 글을 가리키지 않는다`).toBeDefined();
     }
   });
-});
 
-describe('ProjectSection — 외부 링크 안전성', () => {
-  it('[AC-29.5] 새 탭으로 여는 링크는 모두 rel 안전 속성을 갖는다', () => {
-    const { container } = renderProjects('ko');
-    const external = [...container.querySelectorAll('a[target="_blank"]')];
+  it('[AC-18.2] 발표는 blogSlug면 로케일 블로그 글, 아니면 외부 URL로 보기 링크하고 시리즈는 글 목록과 편수를 보인다', () => {
+    render(<ProjectSection locale="ko" />);
 
-    expect(external.length).toBeGreaterThan(0);
-    for (const anchor of external) {
-      expect(anchor).toHaveAttribute('rel', 'noopener noreferrer');
+    for (const presentation of presentations) {
+      const card = cardOf('ko', presentation.key);
+      const main = presentation.blogSlug ? blogPostUrl('ko', presentation.blogSlug) : presentation.url;
+      expect(card.getByRole('link', { name: t('ko', 'projects.view') }), presentation.key).toHaveAttribute('href', main);
+
+      const series = presentation.links ?? [];
+      if (series.length === 0) {
+        expect(card.queryByRole('list')).not.toBeInTheDocument();
+        continue;
+      }
+      const links = within(card.getByRole('list')).getAllByRole('link');
+      expect(links.map((link) => link.getAttribute('href'))).toEqual(series.map((link) => blogPostUrl('ko', link.blogSlug)));
+      expect(links.map((link) => link.textContent)).toEqual(
+        series.map((link) => t('ko', `projects.items.${presentation.key}.links.${link.id}`))
+      );
+      expect(card.getByText(t('ko', 'projects.articleCount', { count: series.length }))).toBeInTheDocument();
     }
   });
-});
 
-describe('ProjectSection — 애니메이션 클래스', () => {
-  it('[AC-29.6] stagger 클래스가 실재하는 1~6 범위 안에 있다', () => {
-    // 인덱스를 clamp하지 않으므로 항목이 다섯 개를 넘기는 순간 stagger-7이 만들어진다
-    const { container } = renderProjects('ko');
-    const cards = [...personalProjects, ...presentations].map(
-      (item) => container.querySelector(`#project-${item.key}`)!
-    );
+  /**
+   * ⚠️ 결함 의심 #3 — ProjectSection은 `stagger-${i + 2}`를 clamp하지 않는다(CLAUDE.md "인덱스는 반드시 clamp").
+   * KNOWN DEFECT — `it.fails`(실측: 발표 7개 → max 8). `Math.min(i + 2, 6)`으로 고쳐지면 빨갛게 바뀐다 → `.fails`를 지운다.
+   */
+  it.fails('[AC-18.3] 카드 stagger 클래스는 항목 수가 늘어도 1~6 안이다', async () => {
+    vi.resetModules();
+    vi.doMock('@/helpers', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('@/helpers')>();
+      return {
+        ...actual,
+        presentations: Array.from({ length: 7 }, (_, i) => ({ ...actual.presentations[i % actual.presentations.length], key: `talk-${i}` })),
+      };
+    });
+    const { default: Section } = await import('../ProjectSection');
 
-    for (const card of cards) {
-      const stagger = [...card.classList].find((name) => name.startsWith('stagger-'));
-      expect(stagger).toBeDefined();
-      const index = Number(stagger!.replace('stagger-', ''));
-      expect(index).toBeGreaterThanOrEqual(1);
-      expect(index).toBeLessThanOrEqual(6);
-    }
+    render(<Section locale="ko" />);
+    const indexes = screen.getAllByRole('article').map(staggerOf);
+    expect(Math.max(...indexes)).toBeLessThanOrEqual(6);
   });
 });

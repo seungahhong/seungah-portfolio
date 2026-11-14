@@ -1,79 +1,76 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import AboutSection from '../AboutSection';
-import { blogStats, careers, experienceYears, profileData } from '@/helpers';
 import { t, tList } from '@/lib/i18n/t';
+import { blogStats, careers, experienceYears, profileData } from '@/helpers';
+import { blogHomeUrl } from '@/lib/blog';
 import type { Locale } from '@/lib/i18n/constants';
 
-/** API 경계: 네트워크 호출 없음. 서버 컴포넌트이며 데이터·i18n만 읽는다. */
+/** API 경계: 해당 없음. 셀렉터: 1 getByRole('heading' | 'term' | 'definition' | 'link'), 4 getByText. */
+const renderAbout = (locale: Locale) => render(<AboutSection locale={locale} />);
 
-const renderAbout = (locale: Locale = 'ko') => render(<AboutSection locale={locale} />);
+describe('AboutSection', () => {
+  it('[AC-16.1] 제목(h1)은 이름이고 역할·헤드라인을 함께 보인다', () => {
+    for (const locale of ['ko', 'en'] as const) {
+      const { unmount } = renderAbout(locale);
+      expect(screen.getByRole('heading', { level: 1, name: t(locale, 'profile.name') })).toBeInTheDocument();
+      expect(screen.getByText(t(locale, 'profile.role'))).toBeInTheDocument();
+      // 답변 우선 — "누구인가"에 대한 결론이 본문 최상단에 있어야 한다(GEO)
+      expect(screen.getByText(t(locale, 'profile.headline'))).toBeInTheDocument();
+      for (const paragraph of tList(locale, 'about.descriptions')) expect(screen.getByText(paragraph)).toBeInTheDocument();
+      unmount();
+    }
+  });
 
-describe('AboutSection — 인용 가능한 수치 (GEO)', () => {
-  it('[AC-30.1] 상단 통계가 데이터에서 계산된 값과 일치한다', () => {
-    // 이 수치는 화면·JSON-LD·llms.txt·챗 프롬프트가 공유한다.
-    // 하나라도 손으로 적으면 네 출력이 어긋나고 구조화 데이터 불일치가 SEO에 역효과를 낸다.
-    renderAbout();
-    const values = screen.getAllByRole('definition').map((dd) => dd.textContent);
+  it('[AC-16.2] 통계는 연차·회사 수·아티클 수를 항목명-값 쌍으로 보인다', () => {
+    renderAbout('en');
+    const terms = screen.getAllByRole('term');
+    const definitions = screen.getAllByRole('definition');
 
-    expect(values).toEqual([
-      `${experienceYears}${t('ko', 'about.stats.yearsUnit')}`,
+    expect(terms.map((term) => term.textContent)).toEqual([
+      t('en', 'about.stats.years'),
+      t('en', 'about.stats.companies'),
+      t('en', 'about.stats.articles'),
+    ]);
+    // 값은 화면·JSON-LD·llms.txt가 공유하는 단일 출처에서 온다
+    expect(definitions.map((definition) => definition.textContent)).toEqual([
+      `${experienceYears}${t('en', 'about.stats.yearsUnit')}`,
       String(careers.length),
       String(blogStats.articles),
     ]);
+    // 마크업은 dt → dd 순서여야 스크린리더가 항목명을 먼저 읽는다
+    terms.forEach((term, i) => expect(term.nextElementSibling).toBe(definitions[i]));
   });
 
-  it('[AC-30.2] 시각 순서와 무관하게 마크업은 dt(항목명) → dd(값) 순서를 지킨다', () => {
-    // 화면에서는 수치가 먼저 보이지만 그건 CSS order다. 접근성 트리는 마크업 순서를 읽는다.
-    const { container } = renderAbout();
-    for (const group of container.querySelectorAll('dl > div')) {
-      const term = group.querySelector('dt')!;
-      const definition = group.querySelector('dd')!;
-      expect(term.compareDocumentPosition(definition) & Node.DOCUMENT_POSITION_FOLLOWING).
-        toBeTruthy();
-    }
-  });
-});
+  it('[AC-16.3] 스킬은 skillGroupKeys 순서의 그룹 제목 아래 그 그룹의 항목을 보인다', () => {
+    renderAbout('ko');
+    const groupHeadings = screen.getAllByRole('heading', { level: 3 });
+    expect(groupHeadings.map((heading) => heading.textContent)).toEqual(
+      profileData.skillGroupKeys.map((key) => t('ko', `about.skillGroups.${key}.label`))
+    );
 
-describe('AboutSection — 문서 구조', () => {
-  it('[AC-30.3] 페이지의 h1은 하나이고 이름이다', () => {
-    renderAbout();
-    const headings = screen.getAllByRole('heading', { level: 1 });
-    expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent(t('ko', 'profile.name'));
+    profileData.skillGroupKeys.forEach((key, i) => {
+      const group = within(groupHeadings[i].parentElement!);
+      for (const skill of tList('ko', `about.skillGroups.${key}.items`)) expect(group.getByText(skill)).toBeInTheDocument();
+    });
   });
 
-  it('[AC-30.4] 모든 스킬 그룹이 라벨과 항목을 함께 렌더한다', () => {
-    renderAbout();
-    for (const groupKey of profileData.skillGroupKeys) {
-      expect(
-        screen.getByRole('heading', { name: t('ko', `about.skillGroups.${groupKey}.label`) })
-      ).toBeInTheDocument();
-      for (const skill of tList('ko', `about.skillGroups.${groupKey}.items`)) {
-        expect(screen.getAllByText(skill).length).toBeGreaterThan(0);
-      }
-    }
-  });
-});
-
-describe('AboutSection — 연락 링크', () => {
-  it('[AC-30.5] 이메일은 mailto로, 블로그는 화면 언어로 연결된다', () => {
+  it('[AC-16.4] 이메일은 mailto로, 외부 링크는 새 탭·noopener로 열고 블로그는 로케일 블로그 홈이다', () => {
     renderAbout('en');
-    expect(screen.getByRole('link', { name: profileData.email })).toHaveAttribute(
-      'href',
-      `mailto:${profileData.email}`
-    );
-    expect(screen.getByRole('link', { name: 'Blog' })).toHaveAttribute(
-      'href',
-      'https://seungahhong.github.io/en/'
-    );
-  });
+    const email = screen.getByRole('link', { name: profileData.email });
+    expect(email).toHaveAttribute('href', `mailto:${profileData.email}`);
+    expect(email).not.toHaveAttribute('target');
 
-  it('[AC-30.6] 외부 링크만 새 탭으로 열리고 mailto는 그대로 둔다', () => {
-    renderAbout();
-    const mailto = screen.getByRole('link', { name: profileData.email });
-    expect(mailto).not.toHaveAttribute('target');
-
-    expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute('rel', 'noopener noreferrer');
+    const external = [
+      ['GitHub', profileData.github],
+      ['Blog', blogHomeUrl('en')],
+      ['Notion', profileData.notion],
+    ] as const;
+    for (const [name, href] of external) {
+      const link = screen.getByRole('link', { name });
+      expect(link, name).toHaveAttribute('href', href);
+      expect(link, name).toHaveAttribute('target', '_blank');
+      expect(link, name).toHaveAttribute('rel', 'noopener noreferrer');
+    }
   });
 });

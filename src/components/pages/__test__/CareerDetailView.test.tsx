@@ -1,63 +1,137 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { CareerDetailView } from '../CareerDetailView';
-import { careers } from '@/helpers';
+import { careers, getCareerDetail } from '@/helpers';
 import { t, tList } from '@/lib/i18n/t';
+import { blogPostUrl } from '@/lib/blog';
+import { SITE_URL } from '@/lib/seo/config';
 import type { Locale } from '@/lib/i18n/constants';
 
-/** API 경계: 네트워크 호출 없음. 서버 컴포넌트이며 데이터·i18n만 읽는다. */
+/**
+ * API 경계: ② 모듈 double — next/navigation notFound(프레임워크 경계). 그 외 외부 호출 없음.
+ * 셀렉터: 1 getByRole('navigation' | 'heading' | 'link' | 'listitem' | 'term' | 'definition'), 6 getByAltText,
+ * 9 locator('script[type="application/ld+json"]') — [AC-21.7] 사유는 해당 테스트 주석.
+ */
+const { notFound } = vi.hoisted(() => ({
+  notFound: vi.fn(() => {
+    throw new Error('NEXT_NOT_FOUND');
+  }),
+}));
+vi.mock('next/navigation', () => ({ notFound }));
 
-/** 항목이 가장 많은 회사를 고른다 — 이미지·직무 meta가 있는 항목이 실제로 렌더돼야 한다 */
-const career = [...careers].sort((a, b) => b.items.length - a.items.length)[0];
-const base = `career.companies.${career.slug}` as const;
+afterEach(() => vi.restoreAllMocks());
 
-/** 기술내용 섹션의 항목 article들 — 업무내용 섹션의 article(역시 id를 가진다)과 섞이지 않게 region 이름으로 좁힌다 */
-function renderItems(locale: Locale) {
-  render(<CareerDetailView locale={locale} slug={career.slug} />);
-  const region = screen.getByRole('region', { name: t(locale, 'career.section.technical') });
-  return within(region).getAllByRole('article');
+const renderDetail = (locale: Locale, slug: string) => render(<CareerDetailView locale={locale} slug={slug} />);
+
+/** 기술 항목 article — 제목(h3)으로 찾는다 */
+const itemCard = (locale: Locale, slug: string, id: string) =>
+  screen.getByRole('heading', { level: 3, name: t(locale, `career.companies.${slug}.items.${id}.title`) }).closest('article')!;
+
+/** article 안 메타 dl을 { 라벨: 값 } 으로 */
+function metaOf(article: HTMLElement): Record<string, string> {
+  const card = within(article);
+  const terms = card.getAllByRole('term');
+  const values = card.getAllByRole('definition');
+  return Object.fromEntries(terms.map((term, i) => [term.textContent ?? '', values[i].textContent ?? '']));
 }
 
-describe('CareerDetailView — 경력 상세 본문', () => {
-  it('[AC-39.1] 기술내용 article의 id 목록이 데이터의 항목 id 목록과 순서까지 같다 (URL 해시 계약)', () => {
-    // id는 외부 링크의 해시다(/career/wadiz#msw) — 바뀌면 V4(앵커 짝)는 통과해도 외부 링크가 깨진다
-    const articles = renderItems('ko');
-
-    expect(articles.map((article) => article.id)).toEqual(career.items.map((item) => item.id));
+describe('CareerDetailView — 라우팅·내비게이션', () => {
+  it('[AC-21.1] 없는 slug면 notFound로 넘긴다', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => renderDetail('ko', 'no-such-company')).toThrow('NEXT_NOT_FOUND');
+    expect(notFound).toHaveBeenCalled();
   });
 
-  it('[AC-39.2] 영어 화면의 meta 직무명은 영어 값이고 한국어 값은 나오지 않는다', () => {
-    const roleMetas = career.items.flatMap((item, index) =>
-      (item.meta ?? []).filter((meta) => meta.valueKey).map((meta) => ({ index, key: meta.valueKey! }))
+  it('[AC-21.2] 브레드크럼은 로케일 홈 → 경력 섹션 → 현재 회사 순이고 현재 위치를 표시한다', () => {
+    renderDetail('en', 'hancom');
+    const crumbs = within(screen.getByRole('navigation', { name: t('en', 'career.breadcrumb') }));
+
+    expect(crumbs.getByRole('link', { name: t('en', 'nav.home') })).toHaveAttribute('href', '/en');
+    // 해시가 아니라 섹션 파라미터 — JSON-LD BreadcrumbList와 같은 주소다
+    expect(crumbs.getByRole('link', { name: t('en', 'career.title') })).toHaveAttribute('href', '/en?tab=career');
+    expect(crumbs.getByText(t('en', 'career.companies.hancom.title'))).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('[AC-21.6] 다른 경력은 현재 회사를 뺀 모든 회사를 로케일 상세 경로로 링크한다', () => {
+    renderDetail('en', 'osstem');
+    const related = within(screen.getByRole('navigation', { name: t('en', 'career.related') }));
+    expect(related.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+      careers.filter((c) => c.slug !== 'osstem').map((c) => `/en/career/${c.slug}`)
     );
-    expect(roleMetas.length).toBeGreaterThan(0); // 검사할 대상이 실제로 있어야 이 테스트가 의미가 있다
+  });
+});
 
-    const articles = renderItems('en');
+describe('CareerDetailView — 본문', () => {
+  it('[AC-21.3] 기술 항목마다 id 앵커·제목·불릿을 보이고 이미지 대체 텍스트는 imageAlts 순서다', () => {
+    renderDetail('ko', 'wadiz');
+    const wadiz = getCareerDetail('wadiz')!;
 
-    for (const { index, key } of roleMetas) {
-      const values = within(articles[index]).getAllByRole('definition').map((dd) => dd.textContent);
-      expect(values).toContain(t('en', `career.roles.${key}`));
+    for (const item of wadiz.items) {
+      const article = itemCard('ko', 'wadiz', item.id);
+      // id는 외부 링크의 해시다(/career/wadiz#msw) — 바뀌면 바깥 링크가 깨진다
+      expect(article).toHaveAttribute('id', item.id);
+      const bullets = within(article)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+      expect(bullets, item.id).toEqual(tList('ko', `career.companies.wadiz.items.${item.id}.points`));
     }
-    for (const { key } of roleMetas) {
-      expect(document.body.textContent).not.toContain(t('ko', `career.roles.${key}`));
-    }
+
+    const msw = within(itemCard('ko', 'wadiz', 'msw'));
+    const alts = tList('ko', 'career.companies.wadiz.items.msw.imageAlts');
+    expect(alts).toHaveLength(2);
+    alts.forEach((alt) => expect(msw.getByAltText(alt)).toBeInTheDocument());
   });
 
-  it('[AC-39.3] 항목 이미지의 alt는 i18n imageAlts[i]다', () => {
-    const withImages = career.items
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => item.images?.length);
-    expect(withImages.length).toBeGreaterThan(0);
+  it('[AC-21.4] 직무명은 로케일 번역, 기술명은 그대로이고 근거 링크는 로케일 블로그 글 또는 외부 주소다', () => {
+    const wadiz = getCareerDetail('wadiz')!;
+    const msw = wadiz.items.find((item) => item.id === 'msw')!;
+    const storeDetail = wadiz.items.find((item) => item.id === 'store-detail')!;
 
-    const articles = renderItems('ko');
+    for (const locale of ['ko', 'en'] as const) {
+      const view = renderDetail(locale, 'wadiz');
+      const card = itemCard(locale, 'wadiz', 'msw');
+      const meta = metaOf(card);
 
-    for (const { item, index } of withImages) {
-      const alts = tList('ko', `${base}.items.${item.id}.imageAlts`);
-      // alt를 i18n에서 읽는다 — 개수가 모자라면 제목으로 폴백되어 AC를 어긴다
-      expect(alts).toHaveLength(item.images!.length);
-      for (const alt of alts) {
-        expect(within(articles[index]).getByRole('img', { name: alt })).toBeInTheDocument();
-      }
+      expect(meta[t(locale, 'career.labels.role')]).toBe(t(locale, 'career.roles.frontend'));
+      expect(meta[t(locale, 'career.labels.frontend')]).toBe(msw.meta!.find((m) => m.labelKey === 'frontend')!.value);
+
+      const evidence = within(card).getByRole('link', { name: t(locale, 'career.companies.wadiz.items.msw.linkTitle') });
+      expect(evidence).toHaveAttribute('href', blogPostUrl(locale, msw.blogSlug!));
+      expect(evidence).toHaveAttribute('target', '_blank');
+
+      const external = within(itemCard(locale, 'wadiz', 'store-detail')).getByRole('link', {
+        name: t(locale, 'career.companies.wadiz.items.store-detail.linkTitle'),
+      });
+      expect(external).toHaveAttribute('href', storeDetail.link);
+      view.unmount();
     }
+    // 같은 직무명이 언어별로 실제로 다르게 나와야 한다(값을 데이터에 적으면 한쪽이 반대말이 된다)
+    expect(t('ko', 'career.roles.frontend')).not.toBe(t('en', 'career.roles.frontend'));
+  });
+
+  it('[AC-21.5] 업무내용 섹션은 works가 있는 회사에만 있다', () => {
+    const wadiz = renderDetail('ko', 'wadiz');
+    expect(screen.getByRole('heading', { level: 2, name: t('ko', 'career.section.work') })).toBeInTheDocument();
+    for (const work of getCareerDetail('wadiz')!.works!) {
+      const card = screen.getByRole('heading', { level: 3, name: t('ko', `career.companies.wadiz.works.${work.id}.title`) }).closest('article');
+      expect(card).toHaveAttribute('id', work.id);
+    }
+    wadiz.unmount();
+
+    renderDetail('ko', 'hancom');
+    expect(getCareerDetail('hancom')!.works).toBeUndefined();
+    expect(screen.queryByRole('heading', { level: 2, name: t('ko', 'career.section.work') })).not.toBeInTheDocument();
+  });
+
+  it('[AC-21.7] 경력 JSON-LD(WebPage·BreadcrumbList·Person)를 본문에 싣는다', () => {
+    // 9 locator 사유: <script>는 접근성 트리에 없다 — role·이름·텍스트로 찾을 수 없다(사다리 1~8 불가).
+    // 결합 비용: 구조화 데이터를 script 태그로 싣는 출력 방식에 묶인다(JsonLd.tsx).
+    const { container } = renderDetail('en', 'wadiz');
+    const scripts = container.querySelectorAll('script[type="application/ld+json"]');
+    expect(scripts).toHaveLength(1);
+
+    const graph = JSON.parse(scripts[0].textContent ?? '{}') as { '@graph': Array<{ '@type': string; url?: string }> };
+    expect(graph['@graph'].map((node) => node['@type'])).toEqual(['WebPage', 'BreadcrumbList', 'Person']);
+    expect(graph['@graph'][0].url).toBe(`${SITE_URL}/en/career/wadiz`);
   });
 });

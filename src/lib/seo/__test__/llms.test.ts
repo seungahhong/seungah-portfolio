@@ -1,40 +1,57 @@
 import { describe, it, expect } from 'vitest';
 import { buildLlmsTxt } from '../llms';
-import { careers, experienceYears } from '@/helpers';
 import { localizedUrl } from '../config';
+import { careers, experienceYears, faqIds, profileData, studyGroups } from '@/helpers';
+import { t } from '@/lib/i18n/t';
 import { blogPostUrl } from '@/lib/blog';
 
 /**
- * API 경계: 해당 없음 — 순수 투영 함수다(데이터 + i18n → 평문).
- * 한 파일에 양 언어를 함께 싣는 설계다(로케일 인자 없음 — docs/decisions/README.md '열린 결정').
+ * API 경계: 해당 없음. 셀렉터: 해당 없음(비-DOM).
+ * llms.txt는 한 파일에 양 언어를 함께 싣는다(로케일 인자 없음 — docs/decisions/README.md 열린 결정).
  */
-const llms = buildLlmsTxt();
+const text = buildLlmsTxt();
 
-describe('/llms.txt — AI 에이전트가 HTML 없이 읽는 평문', () => {
-  it('[AC-38.1] 양 언어 홈 URL과 모든 회사의 en/ko 상세 URL을 싣는다', () => {
-    expect(llms).toContain(localizedUrl('ko', '/'));
-    expect(llms).toContain(localizedUrl('en', '/'));
+describe('/llms.txt 본문', () => {
+  it('[AC-13.1] 한/영 사이트 주소·연락처·연차와 모든 회사의 양 언어 제목·요약을 싣는다', () => {
+    expect(text).toContain(`- Site (Korean): ${localizedUrl('ko', '/')}`);
+    expect(text).toContain(`- Site (English): ${localizedUrl('en', '/')}`);
+    expect(text).toContain(`- Email: ${profileData.email}`);
+    expect(text).toContain(`- Experience: ${experienceYears} years across ${careers.length} companies`);
+
     for (const { slug } of careers) {
-      expect(llms).toContain(localizedUrl('en', `/career/${slug}`));
-      expect(llms).toContain(localizedUrl('ko', `/career/${slug}`));
+      const base = `career.companies.${slug}` as const;
+      expect(text).toContain(`### ${t('en', `${base}.title`)} / ${t('ko', `${base}.title`)}`);
+      expect(text).toContain(t('en', `${base}.summary`));
+      expect(text).toContain(`(KO) ${t('ko', `${base}.summary`)}`);
     }
   });
 
-  it('[AC-38.2] 연차·회사 수가 데이터에서 계산된 값과 같다', () => {
-    const match = llms.match(/Experience: (\d+) years across (\d+) companies/);
-
-    expect(match).not.toBeNull();
-    expect(Number(match?.[1])).toBe(experienceYears);
-    expect(Number(match?.[2])).toBe(careers.length);
+  it('[AC-13.2] 모든 경력 항목·업무를 영어 상세 앵커로, 블로그 근거는 영어 글 주소로 싣는다', () => {
+    for (const company of careers) {
+      const page = localizedUrl('en', `/career/${company.slug}`);
+      for (const entry of [...company.items, ...(company.works ?? [])]) {
+        expect(text, `${company.slug}#${entry.id}`).toContain(`${page}#${entry.id}`);
+      }
+      for (const item of company.items) {
+        if (item.blogSlug) expect(text).toContain(blogPostUrl('en', item.blogSlug));
+      }
+    }
+    // 영어 요약 파일이 한국어 글로 보내면 안 된다(블로그 홈 안내 한 줄만 ko 주소를 쓴다)
+    expect(text).not.toContain('/ko/posts/');
   });
 
-  it('[AC-38.3] 블로그 근거 링크는 영어 글 URL로 조립되고 한국어 글 URL은 섞이지 않는다', () => {
-    const blogItems = careers.flatMap((company) => company.items).filter((item) => item.blogSlug);
-    expect(blogItems.length).toBeGreaterThan(0); // 검사할 대상이 실제로 있어야 이 테스트가 의미가 있다
-
-    for (const item of blogItems) {
-      expect(llms).toContain(blogPostUrl('en', item.blogSlug!));
+  it('[AC-13.3] FAQ는 한/영 질문·답변을 모두 싣고 자리표시자가 남지 않는다', () => {
+    for (const id of faqIds) {
+      expect(text).toContain(`### ${t('ko', `faq.items.${id}.question`)}`);
+      expect(text).toContain(`(EN) ${t('en', `faq.items.${id}.question`)}`);
     }
-    expect(llms).not.toContain(blogPostUrl('ko', '').replace(/\/$/, '')); // '/ko/posts/' 접두
+    expect(text).not.toMatch(/\{\w+\}/);
+  });
+
+  it('[AC-13.4] 학습 아카이브의 모든 링크를 영어 블로그 주소로 싣는다', () => {
+    for (const group of studyGroups) {
+      expect(text).toContain(`### ${t('en', `study.groups.${group.id}.label`)}`);
+      for (const link of group.links) expect(text, link.id).toContain(blogPostUrl('en', link.blogSlug));
+    }
   });
 });

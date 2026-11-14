@@ -1,104 +1,76 @@
 'use client';
-// TabContext는 'use client' 모듈이고 useTab은 컴포넌트가 아닌 export(훅)다.
-// 지시어가 없으면 arch-guard R2가 '서버 모듈이 클라이언트 값을 import했다'로 판정한다.
-// vitest에서 이 지시어는 무해한 no-op이다.
+// 이 파일은 클라이언트 훅(useTab)을 직접 호출한다. 지시어가 없으면 arch-guard R2가
+// "서버 모듈이 클라이언트 값을 import했다"로 판정한다(가드는 파일 단위). vitest에서 이 지시어는 무해하다.
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { TabProvider, useTab } from '../TabContext';
 
 /**
- * API 경계: mock · ② 모듈 double(next/navigation).
- * 실제 라우터가 replace()를 history에 어떻게 반영하는지는 검증 범위 밖이다 —
- * 여기서 보는 것은 "이 프로바이더가 라우터에 무엇을 요구하는가"까지다.
+ * API 경계: ② 모듈 double — next/navigation useRouter. router.replace에 넘기는 인자(계약)를 본다.
+ * 실제 주소창 변화·뒤로가기는 E2E [AC-2.1]~[AC-2.4]. 셀렉터: 해당 없음(비-DOM, renderHook).
  */
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
-
-/** 커밋된 activeTab을 렌더 순서대로 기록한다 — ADR 0002의 '첫 프레임' 트레이드오프를 관측하기 위해서다 */
-function Probe({ seen }: { seen: string[] }) {
-  const { activeTab, setActiveTab } = useTab();
-  seen.push(activeTab);
-  return (
-    <>
-      <output>{activeTab}</output>
-      <button onClick={() => setActiveTab('chat')}>to-chat</button>
-      <button onClick={() => setActiveTab('portfolio')}>to-portfolio</button>
-    </>
-  );
-}
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: vi.fn(), prefetch: vi.fn() }) }));
 
 function renderAt(url: string) {
-  window.history.replaceState({}, '', url);
-  const seen: string[] = [];
-  render(
-    <TabProvider>
-      <Probe seen={seen} />
-    </TabProvider>
-  );
-  return seen;
+  window.history.replaceState(null, '', url);
+  return renderHook(() => useTab(), { wrapper: TabProvider });
 }
 
-const activeTab = () => screen.getByRole('status').textContent;
-const toChat = () => screen.getByRole('button', { name: 'to-chat' });
-const toPortfolio = () => screen.getByRole('button', { name: 'to-portfolio' });
-
-beforeEach(() => {
+afterEach(() => {
   replace.mockClear();
-  window.history.replaceState({}, '', '/');
+  window.history.replaceState(null, '', '/');
 });
 
-describe('TabProvider — URL이 탭 상태의 출처다', () => {
-  it('[AC-15.1] tab 파라미터가 없으면 포트폴리오가 활성이다', () => {
-    renderAt('/');
-    expect(activeTab()).toBe('portfolio');
+describe('TabProvider', () => {
+  it('[AC-2.5] 마운트 후 ?tab=chat이면 챗, 다른 값이나 값이 없으면 포트폴리오다', async () => {
+    const chat = renderAt('/?tab=chat');
+    await waitFor(() => expect(chat.result.current.activeTab).toBe('chat'));
+    chat.unmount();
+
+    // 섹션 id도 같은 파라미터를 쓰지만 챗이 아니므로 포트폴리오에 머문다(lib/sections.ts)
+    for (const url of ['/?tab=about', '/?tab=CHAT', '/en']) {
+      const { result, unmount } = renderAt(url);
+      await waitFor(() => expect(result.current.activeTab, url).toBe('portfolio'));
+      unmount();
+    }
   });
 
-  it('[AC-15.2] ?tab=chat은 첫 프레임에 포트폴리오였다가 마운트 후 챗이 된다', () => {
-    // ADR 0002가 의도적으로 수용한 트레이드오프다.
-    // 첫 커밋이 chat이 되면 useSearchParams로 되돌아갔다는 뜻이고, 그 순간 정적 HTML이 빈다.
-    const seen = renderAt('/?tab=chat');
-    expect(seen[0]).toBe('portfolio');
-    expect(activeTab()).toBe('chat');
+  it('[AC-2.6] 챗으로 바꾸면 다른 쿼리를 보존한 채 ?tab=chat으로 replace하고 스크롤하지 않는다', () => {
+    const { result } = renderAt('/en?ref=blog');
+    act(() => result.current.setActiveTab('chat'));
+
+    expect(result.current.activeTab).toBe('chat');
+    expect(replace).toHaveBeenCalledWith('/en?ref=blog&tab=chat', { scroll: false });
   });
 
-  it('[AC-15.3] 알 수 없는 tab 값은 포트폴리오로 떨어진다', () => {
-    renderAt('/?tab=bogus');
-    expect(activeTab()).toBe('portfolio');
-  });
+  it('[AC-2.7] 포트폴리오로 바꾸면 tab을 지우고, 남는 쿼리가 없으면 경로만 남긴다', () => {
+    const withOther = renderAt('/en?tab=chat&ref=blog');
+    act(() => withOther.result.current.setActiveTab('portfolio'));
+    expect(replace).toHaveBeenLastCalledWith('/en?ref=blog', { scroll: false });
+    withOther.unmount();
 
-  it('[AC-15.4] popstate가 탭 상태를 URL과 다시 일치시킨다', () => {
-    renderAt('/');
-    act(() => {
-      window.history.replaceState({}, '', '/?tab=chat');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-    expect(activeTab()).toBe('chat');
-  });
-});
-
-describe('TabProvider — URL 갱신', () => {
-  it('[AC-15.5] 챗으로 가면 tab이 붙고, 포트폴리오로 돌아오면 제거된다', async () => {
-    const user = userEvent.setup();
-    renderAt('/');
-
-    await user.click(toChat());
-    expect(replace).toHaveBeenLastCalledWith('/?tab=chat', { scroll: false });
-
-    await user.click(toPortfolio());
-    // 기본 탭은 파라미터를 남기지 않는다 — 공유되는 주소가 항상 정본이어야 한다
+    const onlyTab = renderAt('/?tab=chat');
+    act(() => onlyTab.result.current.setActiveTab('portfolio'));
+    // `/?`처럼 빈 쿼리를 남기지 않는다
     expect(replace).toHaveBeenLastCalledWith('/', { scroll: false });
   });
 
-  it('[AC-15.6] tab 외의 쿼리 파라미터는 보존한다', async () => {
-    const user = userEvent.setup();
-    renderAt('/?utm_source=blog');
+  it('[AC-2.8] popstate가 오면 URL에서 탭 상태를 다시 읽는다', async () => {
+    const { result } = renderAt('/');
+    await waitFor(() => expect(result.current.activeTab).toBe('portfolio'));
 
-    await user.click(toChat());
-    expect(replace).toHaveBeenLastCalledWith('/?utm_source=blog&tab=chat', { scroll: false });
+    act(() => {
+      window.history.pushState(null, '', '/?tab=chat');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(result.current.activeTab).toBe('chat');
 
-    await user.click(toPortfolio());
-    expect(replace).toHaveBeenLastCalledWith('/?utm_source=blog', { scroll: false });
+    act(() => {
+      window.history.pushState(null, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(result.current.activeTab).toBe('portfolio');
   });
 });

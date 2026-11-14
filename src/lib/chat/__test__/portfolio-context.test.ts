@@ -1,54 +1,108 @@
 import { describe, it, expect } from 'vitest';
 import { buildPortfolioSystemPrompt } from '../portfolio-context';
+import { careers, experienceYears, profileData } from '@/helpers';
+import { t } from '@/lib/i18n/t';
+import { localizedPath } from '@/lib/i18n/constants';
+import { blogHomeUrl } from '@/lib/blog';
 
 /**
- * 이 프롬프트는 Groq **무료 티어의 8,000 TPM 안에서** 돌아야 한다.
- * TPM은 입력과 출력을 함께 세므로 상한을 넘으면 답변이 나오지 않는다 — 화면에는 에러만 남는다.
- *
- * 런타임에 토크나이저가 없어 글자 수로 검사한다. 아래 상한에서 실측(o200k_base) 토큰은
- * ko 5,266 / en 4,527이고, 여기에 히스토리(≤2,000자 ≈870)와 응답(1,024)을 더해도 한도 아래다.
- * 상한을 올리려면 `pnpm verify`가 아니라 실제 토큰을 다시 재고 이 숫자를 함께 고쳐야 한다.
+ * API 경계: 해당 없음 — 프롬프트 조립(Port)만 본다. LLM 호출은 groq.test.ts. 셀렉터: 해당 없음(비-DOM).
  */
-const MAX_PROMPT_CHARS = { ko: 13_000, en: 19_000 } as const;
+const DETAILS_HEADER = '# Details (loaded for this question)';
 
-/** 모든 회사·항목·주제를 한 번에 지목해 상세 본문 예산을 최대로 밀어붙이는 질의 */
-const EVERYTHING =
-  '와디즈 wadiz 한글과컴퓨터 hancom 오스템 osstem 블루버드 bluebird msw 성능 최적화 ' +
-  '상태관리 react next.js typescript 테스트 빌드 폼 스타일링 프로세스 자동화 글로벌 ' +
-  '커머스 스토어 리워드 대시보드 레거시 모놀리스 devops 쿠버네티스 AI 워크플로 ' +
-  '웹한글 기안기 임플란트 모뎀 wince 전부 자세히';
+/** Details 본문을 후보 블록 단위로 나눈다 — 후보 본문은 내부에 빈 줄이 없고 블록 사이만 빈 줄로 이어진다 */
+function detailBlocks(prompt: string): string[] {
+  const index = prompt.indexOf(DETAILS_HEADER);
+  if (index === -1) return [];
+  return prompt
+    .slice(index + DETAILS_HEADER.length)
+    .split('\n\n')
+    .map((block) => block.trim())
+    .filter(Boolean);
+}
+const details = (prompt: string) => detailBlocks(prompt).join('\n\n');
 
-const detailsOf = (prompt: string) =>
-  prompt.split('# Details (loaded for this question)')[1] ?? '';
+const CORE_SECTIONS = [
+  '# Profile',
+  '# Skills',
+  '# Career (index)',
+  '# Personal Projects',
+  '# Presentations & Articles',
+  '# Personal Study (tech blog archive — index)',
+  '# FAQ (verified answers',
+];
 
-describe.each(['ko', 'en'] as const)('buildPortfolioSystemPrompt(%s) — 예산', (locale) => {
-  it(`[AC-41.1] 질의가 없어도 상한을 넘지 않는다`, () => {
-    expect(buildPortfolioSystemPrompt(locale).length).toBeLessThanOrEqual(MAX_PROMPT_CHARS[locale]);
+describe('챗 시스템 프롬프트 — core', () => {
+  it('[AC-5.26] 질의가 없으면 core 7개 섹션만 싣고 Details가 없다', () => {
+    for (const locale of ['ko', 'en'] as const) {
+      const prompt = buildPortfolioSystemPrompt(locale);
+      for (const header of CORE_SECTIONS) expect(prompt, `${locale} ${header}`).toContain(header);
+      expect(prompt).not.toContain(DETAILS_HEADER);
+    }
   });
 
-  it(`[AC-41.2] 모든 항목을 지목하는 질의에도 상한을 넘지 않는다`, () => {
-    const prompt = buildPortfolioSystemPrompt(locale, EVERYTHING);
-    expect(prompt.length).toBeLessThanOrEqual(MAX_PROMPT_CHARS[locale]);
+  it('[AC-5.27] core의 사실은 화면과 같은 데이터에서 온다', () => {
+    const prompt = buildPortfolioSystemPrompt('ko');
+
+    expect(prompt).toContain(`Experience: ${experienceYears} years across ${careers.length} companies`);
+    expect(prompt).toContain(profileData.email);
+
+    // 경력 색인 — 모든 회사의 상세 경로와 모든 항목·업무 앵커가 빠짐없이 있어야
+    // "상세가 안 실린 항목은 색인으로 답하라"는 지시가 성립한다
+    for (const company of careers) {
+      expect(prompt).toContain(localizedPath('ko', `/career/${company.slug}`));
+      for (const entry of [...company.items, ...(company.works ?? [])]) {
+        expect(prompt, `${company.slug}#${entry.id}`).toContain(`(#${entry.id})`);
+      }
+    }
+
+    // FAQ 답변의 {years} 등이 치환되지 않으면 챗이 자리표시자를 그대로 인용한다
+    const faq = prompt.slice(prompt.indexOf('# FAQ'));
+    expect(faq).toContain(String(experienceYears));
+    expect(prompt).not.toMatch(/\{[a-z]+\}/);
   });
 });
 
-describe('buildPortfolioSystemPrompt — core / detail 분리', () => {
-  it('[AC-41.3] 관련 없는 질의에는 상세 본문을 싣지 않는다', () => {
-    expect(detailsOf(buildPortfolioSystemPrompt('ko', '오늘 날씨가 좋네요'))).toBe('');
+describe('챗 시스템 프롬프트 — 질문별 Details', () => {
+  it('[AC-5.28] 질문에 걸린 항목만 Details에 싣는다', () => {
+    const body = details(buildPortfolioSystemPrompt('ko', 'MSW 도입 경험이 궁금해요'));
+
+    expect(body).toContain('anchor: /career/wadiz#msw');
+    // 무관한 회사 항목은 실리지 않는다 — 실리면 예산을 엉뚱한 데 쓴다
+    expect(body).not.toContain('anchor: /career/bluebird#modem-device');
+    expect(body).not.toContain('anchor: /career/osstem#');
   });
 
-  it('[AC-41.4] 항목을 지목하면 그 항목의 본문이 실린다', () => {
-    // 'msw'는 URL 해시로 쓰이는 안정된 id다(바꾸면 외부 링크가 깨진다 — CLAUDE.md).
-    expect(detailsOf(buildPortfolioSystemPrompt('ko', 'MSW 도입 이야기'))).toContain('/career/wadiz#msw');
+  it('[AC-5.29] Details 본문 총량은 로케일 예산(ko 3,600자 · en 6,120자) 이하다', () => {
+    // 1,800 토큰 × (ko 2.0 / en 3.4 chars per token) — portfolio-context.ts의 예산 정의
+    const broad = '와디즈 wadiz 프론트엔드 frontend react typescript 테스트 test 성능 performance 개선';
+    const budgets = { ko: 3600, en: 6120 } as const;
+
+    for (const locale of ['ko', 'en'] as const) {
+      const blocks = detailBlocks(buildPortfolioSystemPrompt(locale, broad));
+      expect(blocks.length, locale).toBeGreaterThan(1);
+      const total = blocks.reduce((sum, block) => sum + block.length, 0);
+      expect(total, locale).toBeLessThanOrEqual(budgets[locale]);
+    }
   });
 
-  it('[AC-41.5] 상세 본문이 비어도 색인은 항상 실린다 (무엇이 있는지는 늘 답할 수 있어야 한다)', () => {
-    const prompt = buildPortfolioSystemPrompt('ko', '안녕하세요');
-    expect(prompt).toContain('# Career (index)');
-    expect(prompt).toContain('(#msw)');
+  it('[AC-5.30] 항목 제목을 다른 언어로 물어도 같은 항목이 걸린다', () => {
+    const koTitle = t('ko', 'career.companies.hancom.items.webhwp.title');
+    const enTitle = t('en', 'career.companies.hancom.items.webhwp.title');
+
+    expect(details(buildPortfolioSystemPrompt('en', koTitle))).toContain('anchor: /en/career/hancom#webhwp');
+    expect(details(buildPortfolioSystemPrompt('ko', enTitle))).toContain('anchor: /career/hancom#webhwp');
   });
 
-  it('[AC-41.6] 영어 로케일은 영어 경로로 앵커를 만든다', () => {
-    expect(detailsOf(buildPortfolioSystemPrompt('en', 'tell me about MSW'))).toContain('/en/career/wadiz#msw');
+  it('[AC-5.31] en 프롬프트는 영어 문구·영어 블로그 주소·같은 언어로 답하라는 지시를 쓴다', () => {
+    const en = buildPortfolioSystemPrompt('en');
+    expect(en).toContain(t('en', 'profile.headline'));
+    expect(en).toContain(t('en', 'career.companies.wadiz.title'));
+    expect(en).toContain(`Blog: ${blogHomeUrl('en')}`);
+    expect(en).toContain("Respond in the same language as the user's question");
+
+    const ko = buildPortfolioSystemPrompt('ko');
+    expect(ko).toContain(`Blog: ${blogHomeUrl('ko')}`);
+    expect(ko).toContain('한국어로 질문하면 한국어로');
   });
 });

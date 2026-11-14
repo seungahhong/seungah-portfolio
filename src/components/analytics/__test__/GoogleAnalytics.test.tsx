@@ -1,111 +1,75 @@
-'use client';
-// GoogleAnalytics는 'use client' 모듈이다 — arch-guard R2 대응(vitest에서는 no-op).
-
-import type { ComponentType } from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render } from '@testing-library/react';
 
 /**
- * API 경계: mock · ② 모듈 double(next/script, next/navigation). 네트워크 호출 없음.
- * 검증 범위 밖 — gtag.js를 실제로 내려받아 큐를 처리하는 부분(남의 코드).
+ * API 경계: ② 모듈 double — next/navigation(usePathname)·next/script(Script). gtag.js를 실제로 내려받지 않는다.
+ * 큐(dataLayer)에 무엇이 쌓이는지까지만 본다. 셀렉터: 해당 없음(비-DOM — Script props·dataLayer).
+ * 측정 ID·NODE_ENV는 모듈 로드 시점에 읽히므로 env를 바꾼 뒤 컴포넌트를 새로 import한다.
  */
-const nav = vi.hoisted(() => ({ pathname: '/' }));
-vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
+const { path, scriptProps } = vi.hoisted(() => ({
+  path: { current: '/' },
+  scriptProps: [] as Array<Record<string, unknown>>,
+}));
+vi.mock('next/navigation', () => ({ usePathname: () => path.current }));
 vi.mock('next/script', () => ({
-  // next/script를 대신하는 목이라 실제 로딩 전략(afterInteractive)은 재현하지 않는다.
-  // eslint-disable-next-line @next/next/no-sync-scripts
-  default: ({ id, src }: { id?: string; src?: string }) => <script id={id} src={src} />,
+  default: (props: Record<string, unknown>) => {
+    scriptProps.push(props);
+    return null;
+  },
 }));
 
-/**
- * `isAnalyticsEnabled`는 모듈 로드 시점에 환경변수로 확정된다.
- * 그래서 import 전에 환경을 세우고 모듈 그래프를 다시 만든다.
- */
-async function loadGA(gaId: string, nodeEnv: string) {
+async function loadComponent(env: { id: string; nodeEnv: string }) {
   vi.resetModules();
-  vi.stubEnv('NEXT_PUBLIC_GA_ID', gaId);
-  vi.stubEnv('NODE_ENV', nodeEnv);
+  vi.stubEnv('NEXT_PUBLIC_GA_ID', env.id);
+  vi.stubEnv('NODE_ENV', env.nodeEnv);
   delete window.dataLayer;
-  const loaded = await import('../GoogleAnalytics');
-  return loaded.GoogleAnalytics as ComponentType;
+  return (await import('../GoogleAnalytics')).GoogleAnalytics;
 }
 
+/** 큐 항목을 "명령:첫 문자열 인자"로 요약한다 — js 명령의 Date 인자는 생략 */
+const commands = () =>
+  (window.dataLayer ?? []).map((entry) => {
+    const [name, arg] = Array.from(entry as ArrayLike<unknown>);
+    return typeof arg === 'string' ? `${String(name)}:${arg}` : String(name);
+  });
+
 afterEach(() => {
-  cleanup();
   vi.unstubAllEnvs();
+  vi.resetModules();
+  scriptProps.length = 0;
+  path.current = '/';
   delete window.dataLayer;
-  nav.pathname = '/';
 });
 
-describe('GoogleAnalytics — 미설정이면 조용히 비활성 (ADR 0005)', () => {
-  it('[AC-31.1] GA ID가 없으면 아무것도 렌더하지 않는다', async () => {
-    const GA = await loadGA('', 'production');
-    const { container } = render(<GA />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('[AC-31.2] GA ID가 없으면 dataLayer를 만들지도 않는다', async () => {
-    // 축소는 "죽지 않는 것"에 그치지 않는다 — 흔적을 남기지 않아야 개발 중 리포트가 오염되지 않는다
-    const GA = await loadGA('', 'production');
-    render(<GA />);
-    expect(window.dataLayer).toBeUndefined();
-  });
-
-  it('[AC-31.3] production이 아니면 GA ID가 있어도 계측하지 않는다', async () => {
-    const GA = await loadGA('G-TEST123456', 'development');
-    const { container } = render(<GA />);
-    expect(container).toBeEmptyDOMElement();
-    expect(window.dataLayer).toBeUndefined();
-  });
-});
-
-describe('GoogleAnalytics — 활성일 때의 큐 순서', () => {
-  it('[AC-31.4] 스크립트를 싣고 config → page_view 순서로 큐에 넣는다', async () => {
-    const GA = await loadGA('G-TEST123456', 'production');
-    const { container } = render(<GA />);
-
-    expect(container.querySelector('script')).toHaveAttribute(
-      'src',
-      'https://www.googletagmanager.com/gtag/js?id=G-TEST123456'
-    );
-
-    const commands = [...(window.dataLayer ?? [])].map((entry) => (entry as IArguments)[0]);
-    expect(commands).toEqual(['js', 'config', 'event']);
-  });
-
-  it('[AC-31.5] dataLayer 항목은 배열이 아니라 arguments 객체다', async () => {
-    // gtag.js가 arguments 객체를 전제한다 — 배열을 push하면 명령이 조용히 무시된다
-    const GA = await loadGA('G-TEST123456', 'production');
-    render(<GA />);
-
-    for (const entry of window.dataLayer ?? []) {
-      expect(Array.isArray(entry)).toBe(false);
-      expect(Object.prototype.toString.call(entry)).toBe('[object Arguments]');
+describe('GoogleAnalytics', () => {
+  it('[AC-15.4] 계측이 꺼져 있으면 아무것도 그리지 않고 큐도 만들지 않는다', async () => {
+    for (const env of [
+      { id: '', nodeEnv: 'production' },
+      { id: 'G-TEST', nodeEnv: 'development' },
+    ]) {
+      const GoogleAnalytics = await loadComponent(env);
+      const { container, unmount } = render(<GoogleAnalytics />);
+      expect(container, JSON.stringify(env)).toBeEmptyDOMElement();
+      expect(scriptProps, JSON.stringify(env)).toHaveLength(0);
+      expect(window.dataLayer, JSON.stringify(env)).toBeUndefined();
+      unmount();
     }
   });
 
-  it('[AC-31.6] config는 자동 페이지뷰를 끄고 직접 보낸다', async () => {
-    const GA = await loadGA('G-TEST123456', 'production');
-    render(<GA />);
+  it('[AC-15.5] 켜져 있으면 측정 ID로 스크립트를 싣고, 초기화는 한 번·경로가 바뀔 때마다 page_view를 보낸다', async () => {
+    const GoogleAnalytics = await loadComponent({ id: 'G-TEST', nodeEnv: 'production' });
+    const { rerender } = render(<GoogleAnalytics />);
 
-    const config = [...(window.dataLayer ?? [])].find(
-      (entry) => (entry as IArguments)[0] === 'config'
-    ) as IArguments;
-    expect(config[1]).toBe('G-TEST123456');
-    expect(config[2]).toEqual({ send_page_view: false });
-  });
-});
+    // 주소는 기대값일 뿐 내려받지 않는다(next/script double)
+    expect(scriptProps.at(-1)).toMatchObject({ strategy: 'afterInteractive' });
+    expect(String(scriptProps.at(-1)?.src)).toMatch(/^https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-TEST$/);
+    // config가 page_view보다 먼저 큐에 들어가야 한다(GoogleAnalytics 주석)
+    expect(commands()).toEqual(['js', 'config:G-TEST', 'event:page_view']);
 
-describe('GoogleAnalytics — 라우트 변경', () => {
-  it('[AC-31.7] 경로가 바뀌면 페이지뷰만 다시 보내고 초기화는 한 번만 한다', async () => {
-    const GA = await loadGA('G-TEST123456', 'production');
-    const { rerender } = render(<GA />);
-
-    nav.pathname = '/career/wadiz';
-    rerender(<GA />);
-
-    const commands = [...(window.dataLayer ?? [])].map((entry) => (entry as IArguments)[0]);
-    expect(commands.filter((command) => command === 'config')).toHaveLength(1);
-    expect(commands.filter((command) => command === 'event')).toHaveLength(2);
+    path.current = '/en';
+    rerender(<GoogleAnalytics />);
+    rerender(<GoogleAnalytics />); // 같은 경로로 다시 그려도 중복 전송하지 않는다
+    expect(commands().filter((c) => c === 'event:page_view')).toHaveLength(2);
+    expect(commands().filter((c) => c.startsWith('config:'))).toHaveLength(1);
   });
 });

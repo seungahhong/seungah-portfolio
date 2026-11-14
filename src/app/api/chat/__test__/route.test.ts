@@ -1,108 +1,130 @@
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { setupServer } from 'msw/node';
 import { NextRequest } from 'next/server';
-import { streamOk, upstreamError, type SentCompletion } from '@/lib/chat/__test__/fixtures/groq';
-import rateLimited429 from '@/lib/chat/__test__/fixtures/groq.chat-completions.post.429.json';
-import failed500 from '@/lib/chat/__test__/fixtures/groq.chat-completions.post.500.json';
+import { GET, POST } from '../route';
+import { chunk, fixtures, groqError, groqStreamOk, type SentCompletion } from '@/lib/chat/__test__/fixtures/groq';
 
 /**
- * API 경계: ① 네트워크 인터셉터(MSW) — Groq HTTP를 가로챈다. 라우트 → groq.ts → groq-sdk → fetch는 실제로 탄다.
- * fixture는 ③ 스키마 유도 [실측 캡처 아님] — src/lib/chat/__test__/fixtures/README.md.
- * 검증 범위 밖: Groq 응답 형식 drift, 실제 레이트리밋·쿼터, SDK 재시도 정책(x-should-retry:false로 끈다).
+ * API 경계: ① 네트워크 인터셉터(MSW)로 Groq를 가로챈다 — 라우트 → groq.ts → SDK → (MSW)까지 실제 코드가 돈다.
+ * fixture: ③ 스키마 유도 [실측 캡처 아님] — src/lib/chat/__test__/fixtures/README.md. 셀렉터: 해당 없음(비-DOM).
  *
- * 레이트리밋 카운터가 모듈 전역이라 테스트마다 모듈을 새로 불러온다.
+ * 레이트리밋은 모듈 메모리에 있다(ADR 0004). 테스트끼리 카운터를 공유하지 않도록 케이스마다 다른 IP를 쓴다.
  */
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterAll(() => server.close());
-
-let POST: typeof import('../route').POST;
-
-beforeEach(async () => {
-  vi.resetModules();
-  ({ POST } = await import('../route'));
-  vi.stubEnv('GROQ_API_KEY', 'test-groq-key');
-});
-
 afterEach(() => {
   server.resetHandlers();
   vi.unstubAllEnvs();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
+afterAll(() => server.close());
 
-function chat(body: unknown, ip = '203.0.113.1') {
+let ipSeq = 0;
+const nextIp = () => `10.0.0.${++ipSeq}`;
+
+function post(body: unknown, ip = nextIp()) {
   return POST(
     new NextRequest('http://localhost/api/chat', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
-      body: JSON.stringify(body),
+      body: typeof body === 'string' ? body : JSON.stringify(body),
     })
   );
 }
 
-describe('/api/chat — 레이트리밋 (인스턴스 메모리, ADR 0004)', () => {
-  it('[AC-35.1] 같은 IP의 1분 내 11번째 요청은 429이고 상류를 부르지 않는다', async () => {
-    let upstreamCalls = 0;
-    server.use(streamOk(() => upstreamCalls++));
+const withKey = () => vi.stubEnv('GROQ_API_KEY', 'test-key');
+const withoutKey = () => vi.stubEnv('GROQ_API_KEY', '');
+const silenceErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) {
-      const res = await chat({ message: '안녕하세요' });
-      statuses.push(res.status);
-      await res.text(); // 스트림을 끝까지 비워 다음 요청과 섞이지 않게 한다
-    }
-
-    expect(statuses).toEqual([...Array(10).fill(200), 429]);
-    expect(upstreamCalls).toBe(10);
+describe('GET /api/chat', () => {
+  it('[AC-5.38] 자격증명 유무를 available로 알린다', { tags: ['smoke'] }, async () => {
+    withoutKey();
+    expect(await (await GET()).json()).toEqual({ available: false });
+    withKey();
+    expect(await (await GET()).json()).toEqual({ available: true });
   });
 });
 
-describe('/api/chat — 정상 스트림', () => {
-  it('[AC-35.4] 정상 응답은 text/plain 스트림이고 no-cache·nosniff를 가지며 본문은 상류 청크를 이어 붙인 것이다', { tags: ['smoke'] }, async () => {
-    server.use(streamOk());
+describe('POST /api/chat — 입력', () => {
+  it('[AC-5.39] 자격증명이 없으면 본문을 읽기 전에 503을 돌려준다', async () => {
+    withoutKey();
+    const valid = await post({ message: '안녕' });
+    expect(valid.status).toBe(503);
+    expect(await valid.json()).toEqual({ available: false });
 
-    const res = await chat({ message: '안녕하세요' });
+    // 본문이 JSON이 아니어도 503 — 축소 모드 판정이 파싱보다 먼저다(ADR 0005)
+    expect((await post('not json')).status).toBe(503);
+  });
+
+  it('[AC-5.40] 메시지가 없거나 공백·문자열이 아니면, 또는 history가 20개를 넘으면 400이다', async () => {
+    withKey();
+    server.use(groqStreamOk());
+
+    for (const body of [{}, { message: '   ' }, { message: 123 }]) {
+      expect((await post(body)).status, JSON.stringify(body)).toBe(400);
+    }
+
+    const turn = { role: 'user', content: '이전' };
+    expect((await post({ message: '안녕', history: Array(21).fill(turn) })).status).toBe(400);
+    // 경계: 정확히 20개는 받는다
+    expect((await post({ message: '안녕', history: Array(20).fill(turn) })).status).toBe(200);
+  });
+});
+
+describe('POST /api/chat — 응답', () => {
+  it('[AC-5.41] 상류 텍스트를 text/plain 스트림으로 흘리고 캐시·MIME 스니핑을 막는다', { tags: ['smoke'] }, async () => {
+    withKey();
+    const sent: SentCompletion[] = [];
+    server.use(groqStreamOk((body) => sent.push(body), [chunk('응답 '), chunk('본문')]));
+
+    const res = await post({ message: '  와디즈 경력  ', history: [], locale: 'en' });
 
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(res.headers.get('cache-control')).toBe('no-cache');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    // 기대 본문은 "텍스트 delta만 순서대로 잇는다"는 규칙을 손으로 적용한 값이다(role·빈 delta·종료 청크는 기여 0)
-    expect(await res.text()).toBe('안녕하세요. 포트폴리오 도우미입니다.');
-  });
-});
+    expect(await res.text()).toBe('응답 본문');
 
-describe('/api/chat — 상류 오류 매핑', () => {
-  it('[AC-35.2] 상류(Groq)가 429를 주면 응답도 429다', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    server.use(upstreamError(429, rateLimited429));
+    // 상류에는 다듬은 메시지와 요청 로케일의 시스템 프롬프트가 간다
+    expect(sent[0].messages.at(-1)).toEqual({ role: 'user', content: '와디즈 경력' });
+    expect(sent[0].messages[0].content).toContain("Respond in the same language as the user's question");
 
-    expect((await chat({ message: '안녕하세요' })).status).toBe(429);
+    // 로케일이 문자열이 아니면 ko로 본다
+    await (await post({ message: '안녕', locale: 42 })).text();
+    expect(sent[1].messages[0].content).toContain('한국어로 질문하면 한국어로');
   });
 
-  it('[AC-35.3] 상류의 그 밖의 오류는 500이다', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    server.use(upstreamError(500, failed500));
+  it('[AC-5.42] 같은 IP는 1분에 10회까지 받고 11번째는 429, 다른 IP는 따로 세고 1분 뒤 다시 받는다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-07T10:00:00Z'));
+    // 자격증명을 비워 상류 호출 없이 레이트리밋만 본다(레이트리밋 판정이 구성 판정보다 먼저다)
+    withoutKey();
+    const ip = nextIp();
 
-    expect((await chat({ message: '안녕하세요' })).status).toBe(500);
+    for (let i = 0; i < 10; i++) expect((await post({ message: 'hi' }, ip)).status, `#${i + 1}`).toBe(503);
+    const limited = await post({ message: 'hi' }, ip);
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toHaveProperty('error');
+
+    expect((await post({ message: 'hi' }, nextIp())).status).toBe(503);
+
+    vi.setSystemTime(new Date('2026-11-07T10:01:01Z'));
+    expect((await post({ message: 'hi' }, ip)).status).toBe(503);
   });
-});
 
-describe('/api/chat — 입력 정규화', () => {
-  it('[AC-35.5] locale이 문자열이 아니면 한국어로, history가 배열이 아니면 빈 히스토리로 처리한다', async () => {
-    const sent: SentCompletion[] = [];
-    server.use(streamOk((body) => sent.push(body)));
+  it('[AC-5.43] 상류 쿼터·429 오류는 429로, 그 밖의 상류 오류는 500으로 돌려준다', async () => {
+    withKey();
+    silenceErrors();
 
-    await (await chat({ message: '경력 알려줘', locale: 123, history: 'not-an-array' })).text();
-    await (await chat({ message: '경력 알려줘', locale: 'ko' })).text();
-    await (await chat({ message: '경력 알려줘', locale: 'en' })).text();
-    const [invalid, ko, en] = sent.map((body) => body.messages);
+    server.use(groqError(429, fixtures.rateLimited429));
+    const quota = await post({ message: '안녕' });
+    expect(quota.status).toBe(429);
+    expect(await quota.json()).toEqual({ error: expect.stringMatching(/quota/i) });
 
-    // 메타모픽: 잘못된 locale은 명시적 'ko'와 같은 프롬프트를, 'en'과는 다른 프롬프트를 낳는다
-    expect(invalid[0].content).toBe(ko[0].content);
-    expect(invalid[0].content).not.toBe(en[0].content);
-    // 히스토리가 배열이 아니면 시스템 + 이번 질문만 간다
-    expect(invalid.map((m) => m.role)).toEqual(['system', 'user']);
-    expect(invalid[1].content).toBe('경력 알려줘');
+    server.use(groqError(500, fixtures.serverError500));
+    const failed = await post({ message: '안녕' });
+    expect(failed.status).toBe(500);
+    expect(await failed.json()).toEqual({ error: 'Failed to get response' });
   });
 });

@@ -15,8 +15,15 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     // durable 스위트 태그. strictTags(기본 true)라 여기 선언하지 않은 태그를 쓰면 에러다.
-    // regression은 태그가 아니라 vitest 전량이다(옵션 B 기본체) — smoke만 잘라낸다.
-    tags: [{ name: 'smoke', description: '넓고 얕은 배포 게이트 — test:smoke (비-E2E만)' }],
+    // regression은 태그가 아니라 기본체다(옵션 B) — vitest 전량에서 nightly만 뺀다(`--tagsFilter='!nightly'`).
+    // smoke는 그 안에서 잘라낸 부분집합이고, nightly는 게이트 밖으로 뺀 carve-out이다.
+    tags: [
+      { name: 'smoke', description: '넓고 얕은 배포 게이트 — test:smoke (비-E2E만)' },
+      {
+        name: 'nightly',
+        description: '매 실행 시드가 바뀌는 무작위 탐색(fuzz) — test:nightly. 머지 차단 게이트에 두지 않는다',
+      },
+    ],
     projects: [
       {
         extends: true,

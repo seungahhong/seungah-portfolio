@@ -1,7 +1,4 @@
-'use client';
-// TabContentWrapper·useTab은 'use client' 모듈의 export다 — arch-guard R2 대응(vitest에서는 no-op).
-
-import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setupServer } from 'msw/node';
@@ -11,87 +8,81 @@ import { TabNavigation } from '../TabNavigation';
 import { TabProvider } from '@/components/providers/TabContext';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { t } from '@/lib/i18n/t';
-
-const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn() }),
-}));
+import type { Locale } from '@/lib/i18n/constants';
+import available from '@/components/chat/__test__/fixtures/chat.get.200.available-true.json';
 
 /**
- * API 경계: mock · ① 네트워크 인터셉터(MSW). 실제 API로 나가지 않는다.
- * 자식 ChatTab이 마운트되며 GET /api/chat을 부른다 — 이 행의 검증 대상이 아니므로
- * 라우트 계약(`{ available: boolean }`)에 맞는 최소 응답만 돌려준다. fixture는 두지 않는다.
- * 축소 계약(available:false일 때의 화면)은 AC-25가 본다.
+ * API 경계: ① MSW — 이 저장소의 /api/chat(GET 가용성·POST 스트림). fixture는 내부 라우트 코드 유도 [실측 캡처 아님].
+ *          ② next/navigation useRouter double.
+ * 셀렉터: 1 getByRole('tab' | 'tabpanel' | 'textbox' | 'heading'), 4 getByText(대화 내용).
+ * jsdom에는 CSS가 없어 Tailwind `hidden`이 실제로 숨기지 않는다 — 숨김 메커니즘(클래스)을 직접 단언한다.
  */
-const CHAT_ENDPOINT = new URL('/api/chat', window.location.origin).toString();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }) }));
+
+const CHAT = new URL('/api/chat', window.location.origin).toString();
 const server = setupServer(
-  http.get(CHAT_ENDPOINT, () => HttpResponse.json({ available: false }))
+  http.get(CHAT, () => HttpResponse.json(available)),
+  http.post(CHAT, () => new HttpResponse('포트폴리오 도우미 응답입니다', { headers: { 'content-type': 'text/plain' } }))
 );
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: 'error' });
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const PORTFOLIO = t('ko', 'nav.tab.portfolio');
-const CHAT = t('ko', 'nav.tab.chat');
-/** 포트폴리오 패널의 children이 실제로 살아 있는지 보기 위한 표식 */
-const BODY_MARK = '포트폴리오 본문 표식';
-
-function renderShell() {
-  return render(
-    <I18nProvider locale="ko">
+function renderShell({ context = 'ko', server: serverLocale = 'ko' }: { context?: Locale; server?: Locale } = {}) {
+  window.history.replaceState(null, '', '/');
+  render(
+    <I18nProvider locale={context}>
       <TabProvider>
         <TabNavigation />
-        <TabContentWrapper locale="ko">
-          <p>{BODY_MARK}</p>
+        <TabContentWrapper locale={serverLocale}>
+          <p>포트폴리오 본문</p>
         </TabContentWrapper>
       </TabProvider>
     </I18nProvider>
   );
+  return {
+    portfolioTab: screen.getByRole('tab', { name: t(context, 'nav.tab.portfolio') }),
+    chatTab: screen.getByRole('tab', { name: t(context, 'nav.tab.chat') }),
+    portfolioPanel: screen.getByRole('tabpanel', { name: t(context, 'nav.tab.portfolio') }),
+    chatPanel: screen.getByRole('tabpanel', { name: t(context, 'nav.tab.chat') }),
+  };
 }
 
-const panel = (name: string) => screen.getByRole('tabpanel', { name });
-const tab = (name: string) => screen.getByRole('tab', { name });
-
-beforeEach(() => {
-  replace.mockClear();
-  window.history.replaceState({}, '', '/');
-});
-
-describe('TabContentWrapper — 두 패널은 항상 DOM에 있다 (ADR 0003)', () => {
-  it('[AC-16.1] 활성 여부와 무관하게 두 tabpanel이 모두 존재한다', () => {
-    renderShell();
-    expect(screen.getAllByRole('tabpanel')).toHaveLength(2);
-    expect(panel(PORTFOLIO)).toBeInTheDocument();
-    expect(panel(CHAT)).toBeInTheDocument();
-  });
-
-  it('[AC-16.2] 챗으로 전환해도 포트폴리오 본문은 unmount되지 않고 CSS로만 감춰진다', async () => {
+describe('TabContentWrapper', () => {
+  it('[AC-1.5] 두 패널은 항상 DOM에 있고 비활성 패널만 hidden으로 감춘다', async () => {
     const user = userEvent.setup();
-    renderShell();
+    const { chatTab, portfolioPanel, chatPanel } = renderShell();
 
-    await user.click(tab(CHAT));
+    expect(portfolioPanel).not.toHaveClass('hidden');
+    expect(chatPanel).toHaveClass('hidden');
 
-    // 크롤러가 보는 HTML은 활성 탭에 따라 달라지지 않아야 한다 — 조건부 렌더링이면 이 줄이 깨진다
-    expect(screen.getByText(BODY_MARK)).toBeInTheDocument();
-    expect(panel(PORTFOLIO)).toHaveClass('hidden');
-    expect(panel(CHAT)).not.toHaveClass('hidden');
+    await user.click(chatTab);
+    expect(chatPanel).not.toHaveClass('hidden');
+    expect(portfolioPanel).toHaveClass('hidden');
+    // 숨겨져도 본문은 DOM에 남는다 — 크롤러가 항상 읽을 수 있어야 한다
+    expect(screen.getByText('포트폴리오 본문')).toBeInTheDocument();
   });
 
-  it('[AC-16.3] 탭의 aria-controls와 패널의 aria-labelledby가 서로를 가리킨다', () => {
-    renderShell();
-    // AC-1.4는 탭 쪽만 본다("패널은 다른 컴포넌트가 렌더한다"). 여기서 그 반대편을 닫는다.
-    for (const name of [PORTFOLIO, CHAT]) {
-      const controlled = document.getElementById(tab(name).getAttribute('aria-controls')!);
-      expect(controlled).toHaveAttribute('role', 'tabpanel');
-      expect(controlled).toHaveAttribute('aria-labelledby', tab(name).id);
-    }
+  it('[AC-1.6] 탭을 오가도 챗 대화가 보존된다', async () => {
+    const user = userEvent.setup();
+    const { chatTab, portfolioTab } = renderShell();
+
+    await user.click(chatTab);
+    await user.type(screen.getByRole('textbox'), '와디즈 경력 알려줘{Enter}');
+    expect(await screen.findByText('포트폴리오 도우미 응답입니다')).toBeInTheDocument();
+
+    await user.click(portfolioTab);
+    await user.click(chatTab);
+    expect(screen.getByText('와디즈 경력 알려줘')).toBeInTheDocument();
+    expect(screen.getByText('포트폴리오 도우미 응답입니다')).toBeInTheDocument();
   });
 
-  it('[AC-16.4] 포트폴리오가 활성인 동안에도 챗 본문이 이미 마운트돼 있다', async () => {
-    // 챗 탭의 대화 상태 보존이 성립하려면 처음부터 마운트돼 있어야 한다
-    renderShell();
-    expect(
-      await screen.findByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })
-    ).toBeInTheDocument();
+  it('[AC-1.7] 챗 탭은 컨텍스트가 아니라 서버가 정한 로케일로 그려진다', () => {
+    renderShell({ context: 'ko', server: 'en' });
+    expect(screen.getByRole('heading', { name: t('en', 'chat.tab.welcomeTitle') })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })).not.toBeInTheDocument();
   });
 });

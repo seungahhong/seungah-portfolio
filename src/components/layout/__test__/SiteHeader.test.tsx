@@ -1,7 +1,4 @@
-'use client';
-// SiteHeader는 'use client' 모듈이다 — arch-guard R2 대응(vitest에서는 no-op).
-
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SiteHeader } from '../SiteHeader';
@@ -11,18 +8,35 @@ import { t } from '@/lib/i18n/t';
 import type { Locale } from '@/lib/i18n/constants';
 
 /**
- * API 경계: mock · ② 모듈 double(next/navigation).
- * 네트워크 호출은 없다. 실제 라우팅·history 반영은 검증 범위 밖이다(E2E 소관).
+ * API 경계: ② 모듈 double — next/navigation(usePathname·useRouter). next-themes는 Provider 없이 기본 컨텍스트로 돈다.
+ * jsdom에 없는 IntersectionObserver·matchMedia는 SectionNav가 마운트될 때만 필요해 빈 대역을 둔다.
+ * 셀렉터: 1 getByRole('tablist' | 'navigation' | 'link' | 'tab').
  */
-const nav = vi.hoisted(() => ({ pathname: '/', replace: vi.fn() }));
+const { path } = vi.hoisted(() => ({ path: { current: '/' } }));
 vi.mock('next/navigation', () => ({
-  usePathname: () => nav.pathname,
-  useRouter: () => ({ replace: nav.replace, push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => path.current,
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }),
 }));
 
-function renderHeader(pathname: string, locale: Locale = 'ko') {
-  nav.pathname = pathname;
-  window.history.replaceState({}, '', pathname);
+beforeEach(() => {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    }
+  );
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function renderHeader(locale: Locale, pathname: string) {
+  path.current = pathname;
+  window.history.replaceState(null, '', pathname);
   return render(
     <I18nProvider locale={locale}>
       <TabProvider>
@@ -32,56 +46,39 @@ function renderHeader(pathname: string, locale: Locale = 'ko') {
   );
 }
 
-/** 2행 = 섹션 목차. 있으면 헤더 92px, 없으면 48px (ui-conventions) */
-const sectionNav = (locale: Locale = 'ko') =>
-  screen.queryByRole('navigation', { name: t(locale, 'nav.sections') });
+describe('SiteHeader', () => {
+  it('[AC-22.1] 홈에서는 탭 목록을, 상세 페이지에서는 로케일 홈으로 가는 돌아가기 링크를 보인다', () => {
+    for (const [locale, home] of [['ko', '/'], ['en', '/en']] as const) {
+      const homeView = renderHeader(locale, home);
+      expect(screen.getByRole('tablist')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: t(locale, 'nav.backToPortfolio') })).not.toBeInTheDocument();
+      homeView.unmount();
 
-beforeEach(() => {
-  nav.replace.mockClear();
-  nav.pathname = '/';
-});
-
-describe('SiteHeader — 2행(섹션 목차)의 등장 조건', () => {
-  it('[AC-17.1] 홈의 포트폴리오 탭에서는 탭과 섹션 목차가 함께 보인다', () => {
-    renderHeader('/');
-    expect(screen.getByRole('tablist', { name: t('ko', 'nav.tablist') })).toBeInTheDocument();
-    expect(sectionNav()).toBeInTheDocument();
+      const detail = renderHeader(locale, locale === 'ko' ? '/career/wadiz' : '/en/career/wadiz');
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: t(locale, 'nav.backToPortfolio') })).toHaveAttribute('href', home);
+      detail.unmount();
+    }
   });
 
-  it('[AC-17.2] 챗 탭으로 바꾸면 섹션 목차 행이 사라진다', async () => {
+  it('[AC-22.2] 섹션 목차는 홈의 포트폴리오 탭에서만 보이고 챗 탭으로 바꾸면 사라진다', async () => {
     const user = userEvent.setup();
-    renderHeader('/');
+    const sections = { name: t('ko', 'nav.sections') };
 
+    const home = renderHeader('ko', '/');
+    expect(screen.getByRole('navigation', sections)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: t('ko', 'nav.tab.chat') }));
+    expect(screen.queryByRole('navigation', sections)).not.toBeInTheDocument();
+    home.unmount();
 
-    // ADR 0002가 기록한 트레이드오프 — 이 행이 사라지며 헤더가 44px 줄어든다
-    expect(sectionNav()).not.toBeInTheDocument();
-    expect(screen.getByRole('tablist', { name: t('ko', 'nav.tablist') })).toBeInTheDocument();
+    renderHeader('ko', '/career/hancom');
+    expect(screen.queryByRole('navigation', sections)).not.toBeInTheDocument();
   });
 
-  it('[AC-17.3] 상세 페이지에서는 탭 대신 홈으로 돌아가는 링크가 온다', () => {
-    renderHeader('/career/wadiz');
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(sectionNav()).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: t('ko', 'nav.backToPortfolio') })).toHaveAttribute(
-      'href',
-      '/'
-    );
-  });
-
-  it('[AC-17.4] /en도 홈이다 — 영어 홈에서도 탭과 섹션 목차가 보인다', () => {
-    // neutralPath로 로케일을 벗겨 판정하지 않으면 영어 홈이 상세 페이지로 오인된다
-    renderHeader('/en', 'en');
-    expect(screen.getByRole('tablist', { name: t('en', 'nav.tablist') })).toBeInTheDocument();
-    expect(sectionNav('en')).toBeInTheDocument();
-  });
-});
-
-describe('SiteHeader — 접근성', () => {
-  it('[AC-17.5] 스킵 링크가 문서의 첫 링크이고 본문 앵커를 가리킨다', () => {
-    renderHeader('/');
-    const first = screen.getAllByRole('link')[0];
-    expect(first).toHaveAccessibleName(t('ko', 'nav.skipToContent'));
+  it('[AC-22.3] 첫 링크는 본문(#main-content)으로 건너뛰는 스킵 링크다', () => {
+    renderHeader('en', '/en');
+    const [first] = screen.getAllByRole('link');
+    expect(first).toHaveAccessibleName(t('en', 'nav.skipToContent'));
     expect(first).toHaveAttribute('href', '#main-content');
   });
 });
