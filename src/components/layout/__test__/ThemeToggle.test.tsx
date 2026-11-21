@@ -22,7 +22,7 @@ const ui = (
 afterEach(() => theme.setTheme.mockClear());
 
 describe('ThemeToggle', () => {
-  it('[AC-4.3] 현재 테마의 반대로 setTheme을 부른다', async () => {
+  it('[AC-4.3] 현재 테마의 반대로 setTheme을 부른다', { tags: ['regression'] }, async () => {
     const user = userEvent.setup();
 
     theme.resolved = 'dark';
@@ -37,7 +37,7 @@ describe('ThemeToggle', () => {
     expect(theme.setTheme).toHaveBeenLastCalledWith('dark');
   });
 
-  it('[AC-4.4] 서버 렌더에서는 아이콘 없는 자리표시 버튼만 그린다', () => {
+  it('[AC-4.4] 서버 렌더에서는 아이콘 없는 자리표시 버튼만 그린다', { tags: ['regression'] }, () => {
     // 서버는 resolvedTheme을 알 수 없다 — 아이콘을 그리면 하이드레이션 마크업이 어긋난다(ThemeToggle 주석)
     theme.resolved = 'dark';
     const html = renderToString(ui);

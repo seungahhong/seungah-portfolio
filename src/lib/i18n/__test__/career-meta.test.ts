@@ -6,7 +6,7 @@ import en from '../en.json';
 /** API 경계: 해당 없음. 셀렉터: 해당 없음(비-DOM). */
 
 describe('careerMetaValue', () => {
-  it('[AC-8.7] 직무명(valueKey)은 로케일 번역을, 기술명(value)은 데이터 값을 그대로 쓴다', () => {
+  it('[AC-8.7] 직무명(valueKey)은 로케일 번역을, 기술명(value)은 데이터 값을 그대로 쓴다', { tags: ['regression'] }, () => {
     const role = { labelKey: 'role', valueKey: 'frontend' } as const;
     expect(careerMetaValue('ko', role)).toBe(ko.career.roles.frontend);
     expect(careerMetaValue('en', role)).toBe(en.career.roles.frontend);

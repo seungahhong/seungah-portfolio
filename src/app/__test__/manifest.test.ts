@@ -5,7 +5,7 @@ import { experienceYears } from '@/helpers';
 
 /** API 경계: 해당 없음. 셀렉터: 해당 없음(비-DOM). */
 describe('manifest.webmanifest', () => {
-  it('[AC-14.4] 한국어 사이트명·설명·lang ko·start_url /를 쓴다', () => {
+  it('[AC-14.4] 한국어 사이트명·설명·lang ko·start_url /를 쓴다', { tags: ['regression'] }, () => {
     const result = manifest();
     expect(result.name).toBe(SITE_NAME.ko);
     expect(result.short_name).toBe(SITE_NAME.ko);

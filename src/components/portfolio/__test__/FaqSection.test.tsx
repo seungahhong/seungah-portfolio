@@ -8,7 +8,7 @@ import { experienceYears, faqIds, faqParams } from '@/helpers';
 const questionsOf = (locale: 'ko' | 'en') => faqIds.map((id) => t(locale, `faq.items.${id}.question`));
 
 describe('FaqSection', () => {
-  it('[AC-20.1] 질문을 faqIds 순서로 보이고 첫 질문만 펼쳐 둔다', () => {
+  it('[AC-20.1] 질문을 faqIds 순서로 보이고 첫 질문만 펼쳐 둔다', { tags: ['regression'] }, () => {
     render(<FaqSection locale="ko" />);
     const headings = within(screen.getByRole('region', { name: t('ko', 'faq.title') })).getAllByRole('heading', { level: 3 });
     expect(headings.map((h) => h.textContent)).toEqual(questionsOf('ko'));
@@ -17,7 +17,7 @@ describe('FaqSection', () => {
     expect(open).toEqual(faqIds.map((_, i) => i === 0));
   });
 
-  it('[AC-20.2] 접힌 답변도 DOM에 있고 데이터 수치로 치환돼 자리표시자가 없다', () => {
+  it('[AC-20.2] 접힌 답변도 DOM에 있고 데이터 수치로 치환돼 자리표시자가 없다', { tags: ['regression'] }, () => {
     render(<FaqSection locale="en" />);
     const region = screen.getByRole('region', { name: t('en', 'faq.title') });
     const params = faqParams();
@@ -28,7 +28,7 @@ describe('FaqSection', () => {
     expect(region.textContent).toContain(`${experienceYears}`);
   });
 
-  it('[AC-20.3] 딥링크는 summary 밖에 있어 질문의 접근성 이름에 섞이지 않는다', () => {
+  it('[AC-20.3] 딥링크는 summary 밖에 있어 질문의 접근성 이름에 섞이지 않는다', { tags: ['regression'] }, () => {
     render(<FaqSection locale="ko" />);
     faqIds.forEach((id, i) => {
       const question = questionsOf('ko')[i];

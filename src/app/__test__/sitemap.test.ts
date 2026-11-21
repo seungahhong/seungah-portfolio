@@ -10,7 +10,7 @@ const abs = (path: string) => `${SITE_URL}${path}`;
 const enPath = (path: string) => (path === '/' ? '/en' : `/en${path}`);
 
 describe('sitemap.xml', () => {
-  it('[AC-14.1] 홈과 모든 경력을 ko·en 두 URL로 싣고, 항목마다 ko-KR·en-US·x-default 대체 링크를 단다', { tags: ['smoke'] }, () => {
+  it('[AC-14.1] 홈과 모든 경력을 ko·en 두 URL로 싣고, 항목마다 ko-KR·en-US·x-default 대체 링크를 단다', { tags: ['smoke', 'regression'] }, () => {
     const expectedUrls = neutralPaths.flatMap((path) => [abs(path), abs(enPath(path))]);
     expect(entries.map((entry) => entry.url).sort()).toEqual([...expectedUrls].sort());
 
@@ -24,7 +24,7 @@ describe('sitemap.xml', () => {
     }
   });
 
-  it('[AC-14.2] 홈은 priority 1·weekly, 경력은 0.8·monthly이고 /contact·/api는 싣지 않는다', () => {
+  it('[AC-14.2] 홈은 priority 1·weekly, 경력은 0.8·monthly이고 /contact·/api는 싣지 않는다', { tags: ['regression'] }, () => {
     for (const entry of entries) {
       const isHome = entry.url === abs('/') || entry.url === abs('/en');
       expect(entry.priority, entry.url).toBe(isHome ? 1 : 0.8);

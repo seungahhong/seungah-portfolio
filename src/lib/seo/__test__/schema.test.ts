@@ -34,7 +34,7 @@ const refId = (value: unknown) => (value as { '@id': string })['@id'];
 const PLACEHOLDER = /\{\w+\}/;
 
 describe('JSON-LD — Person 엔티티', () => {
-  it('[AC-12.1] Person @id는 로케일별로 분리되고 그래프의 참조는 같은 로케일 Person을 가리킨다', () => {
+  it('[AC-12.1] Person @id는 로케일별로 분리되고 그래프의 참조는 같은 로케일 Person을 가리킨다', { tags: ['regression'] }, () => {
     const koId = buildPersonSchema('ko')['@id'];
     const enId = buildPersonSchema('en')['@id'];
     expect(koId).toBe(`${SITE_URL}/#person`);
@@ -54,7 +54,7 @@ describe('JSON-LD — Person 엔티티', () => {
     }
   });
 
-  it('[AC-12.2] 재직 이력은 OrganizationRole로 감싸 재직 중은 worksFor, 퇴사는 alumniOf에 넣는다', () => {
+  it('[AC-12.2] 재직 이력은 OrganizationRole로 감싸 재직 중은 worksFor, 퇴사는 alumniOf에 넣는다', { tags: ['regression'] }, () => {
     const person = buildPersonSchema('ko') as { worksFor: Role[]; alumniOf: Role[] };
     const current = careers.filter((company) => !company.endDate);
     const former = careers.filter((company) => !!company.endDate);
@@ -80,7 +80,7 @@ describe('JSON-LD — Person 엔티티', () => {
 });
 
 describe('JSON-LD — 홈 그래프', () => {
-  it('[AC-12.3] 홈 그래프는 schema.org 아래 WebSite·ProfilePage·Person·FAQPage·ItemList를 담는다', () => {
+  it('[AC-12.3] 홈 그래프는 schema.org 아래 WebSite·ProfilePage·Person·FAQPage·ItemList를 담는다', { tags: ['regression'] }, () => {
     const graph = buildHomeGraph('ko');
     expect(graph['@context']).toBe('https://schema.org');
     expect(graphOf(graph).map((node) => node['@type'])).toEqual([
@@ -92,7 +92,7 @@ describe('JSON-LD — 홈 그래프', () => {
     ]);
   });
 
-  it('[AC-12.4] FAQPage 질문은 faqIds 순서·개수와 같고 답변에 자리표시자가 남지 않는다', () => {
+  it('[AC-12.4] FAQPage 질문은 faqIds 순서·개수와 같고 답변에 자리표시자가 남지 않는다', { tags: ['regression'] }, () => {
     for (const locale of LOCALES) {
       const faq = nodeOfType(graphOf(buildHomeGraph(locale)), 'FAQPage');
       const questions = faq.mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
@@ -103,7 +103,7 @@ describe('JSON-LD — 홈 그래프', () => {
     }
   });
 
-  it('[AC-12.5] ItemList는 프로젝트+발표 수를 numberOfItems로, 이름은 i18n 제목으로 싣는다', () => {
+  it('[AC-12.5] ItemList는 프로젝트+발표 수를 numberOfItems로, 이름은 i18n 제목으로 싣는다', { tags: ['regression'] }, () => {
     const keys = [...personalProjects.map((p) => p.key), ...presentations.map((p) => p.key)];
 
     for (const locale of LOCALES) {
@@ -128,7 +128,7 @@ describe('JSON-LD — 홈 그래프', () => {
    * KNOWN DEFECT — `it.fails`: 기대(인수조건)는 그대로 두고 "현재 실패함"을 기록한다. 버그를 초록으로 굳히는 것이 아니다.
    * schema.ts가 고쳐지면 이 테스트가 빨갛게 바뀌어 알려 준다 → 그때 `.fails`를 지운다.
    */
-  it.fails('[AC-12.6] ItemList의 모든 항목은 화면과 같은 방문 URL을 가진다', () => {
+  it.fails('[AC-12.6] ItemList의 모든 항목은 화면과 같은 방문 URL을 가진다', { tags: ['regression'] }, () => {
     for (const locale of LOCALES) {
       const items = (nodeOfType(graphOf(buildHomeGraph(locale)), 'ItemList').itemListElement as ListItem[]).map(
         (entry) => entry.item
@@ -144,7 +144,7 @@ describe('JSON-LD — 홈 그래프', () => {
 });
 
 describe('JSON-LD — 경력 상세', () => {
-  it('[AC-12.7] hasPart는 항목마다 페이지#id를, 브레드크럼은 홈 → 경력 섹션 → 회사 순서를 가진다', () => {
+  it('[AC-12.7] hasPart는 항목마다 페이지#id를, 브레드크럼은 홈 → 경력 섹션 → 회사 순서를 가진다', { tags: ['regression'] }, () => {
     const wadiz = getCareerDetail('wadiz')!;
     const nodes = graphOf(buildCareerGraph(wadiz, 'en'));
     const page = nodeOfType(nodes, 'WebPage');
@@ -164,7 +164,7 @@ describe('JSON-LD — 경력 상세', () => {
     ]);
   });
 
-  it('[AC-12.8] Organization은 법인명을 name으로 쓰고 회사 URL이 없으면 url을 생략한다', () => {
+  it('[AC-12.8] Organization은 법인명을 name으로 쓰고 회사 URL이 없으면 url을 생략한다', { tags: ['regression'] }, () => {
     const wadiz = buildOrganizationSchema(getCareerDetail('wadiz')!, 'ko');
     expect(wadiz).toMatchObject({ '@type': 'Organization', name: 'Wadiz', url: 'https://www.wadiz.kr' });
 

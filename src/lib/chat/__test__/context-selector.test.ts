@@ -13,13 +13,13 @@ const candidate = (id: string, terms: string[], textLength = 10): DetailCandidat
 const ids = (picked: DetailCandidate[]) => picked.map((entry) => entry.id);
 
 describe('toTerms', () => {
-  it('[AC-5.21] 소문자로 바꾸고 구 전체와 낱말을 함께 담는다', () => {
+  it('[AC-5.21] 소문자로 바꾸고 구 전체와 낱말을 함께 담는다', { tags: ['regression'] }, () => {
     const terms = toTerms('MSW 도입');
     expect(terms).toEqual(expect.arrayContaining(['msw 도입', 'msw', '도입']));
     expect(terms.every((term) => term === term.toLowerCase())).toBe(true);
   });
 
-  it('[AC-5.22] 불용어·짧은 용어를 버리고 앞뒤의 . + #을 떼어낸다', () => {
+  it('[AC-5.22] 불용어·짧은 용어를 버리고 앞뒤의 . + #을 떼어낸다', { tags: ['regression'] }, () => {
     const terms = toTerms('React 및 AI', 'C++', '.NET', 'Next.js', undefined);
     // 불용어
     expect(terms).not.toContain('및');
@@ -33,13 +33,13 @@ describe('toTerms', () => {
 });
 
 describe('selectDetails', () => {
-  it('[AC-5.23] 아무 용어도 걸리지 않으면 빈 배열이다', () => {
+  it('[AC-5.23] 아무 용어도 걸리지 않으면 빈 배열이다', { tags: ['regression'] }, () => {
     const pool = [candidate('a', ['msw']), candidate('b', ['vite'])];
     expect(selectDetails(pool, '오늘 날씨', 1000)).toEqual([]);
     expect(selectDetails(pool, '', 1000)).toEqual([]);
   });
 
-  it('[AC-5.24] 여러 후보가 공유한 용어는 가볍고, 최고점 대비 0.35 미만인 후보는 버린다', () => {
+  it('[AC-5.24] 여러 후보가 공유한 용어는 가볍고, 최고점 대비 0.35 미만인 후보는 버린다', { tags: ['regression'] }, () => {
     // '와디즈'는 세 후보 모두에, 'msw'는 A에만 있다.
     //   idf(와디즈) = ln(1 + 3/3) = ln2 ≈ 0.69, idf(msw) = ln(1 + 3/1) = ln4 ≈ 1.39
     //   A = 2.08, B = C = 0.69 < 2.08 × 0.35 = 0.73 → B·C 탈락
@@ -53,7 +53,7 @@ describe('selectDetails', () => {
     expect(ids(selectDetails(pool, '와디즈', 1000))).toEqual(['A', 'B', 'C']);
   });
 
-  it('[AC-5.25] 예산을 넘는 후보는 건너뛰고 다음 후보를 계속 보며, 결과는 원래 순서다', () => {
+  it('[AC-5.25] 예산을 넘는 후보는 건너뛰고 다음 후보를 계속 보며, 결과는 원래 순서다', { tags: ['regression'] }, () => {
     // 모든 용어가 고유(idf 동일) → 점수 A = B = 2, C = 1 (임계 2 × 0.35 = 0.7 → 셋 다 후보).
     // 방문 순서: A(동점이면 입력 순) → B → C. 예산 100자: A(50) 채택 → B(200) 초과로 건너뜀 → C(30) 채택
     const pool = [

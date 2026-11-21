@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe('TabProvider', () => {
-  it('[AC-2.5] 마운트 후 ?tab=chat이면 챗, 다른 값이나 값이 없으면 포트폴리오다', async () => {
+  it('[AC-2.5] 마운트 후 ?tab=chat이면 챗, 다른 값이나 값이 없으면 포트폴리오다', { tags: ['regression'] }, async () => {
     const chat = renderAt('/?tab=chat');
     await waitFor(() => expect(chat.result.current.activeTab).toBe('chat'));
     chat.unmount();
@@ -37,7 +37,7 @@ describe('TabProvider', () => {
     }
   });
 
-  it('[AC-2.6] 챗으로 바꾸면 다른 쿼리를 보존한 채 ?tab=chat으로 replace하고 스크롤하지 않는다', () => {
+  it('[AC-2.6] 챗으로 바꾸면 다른 쿼리를 보존한 채 ?tab=chat으로 replace하고 스크롤하지 않는다', { tags: ['regression'] }, () => {
     const { result } = renderAt('/en?ref=blog');
     act(() => result.current.setActiveTab('chat'));
 
@@ -45,7 +45,7 @@ describe('TabProvider', () => {
     expect(replace).toHaveBeenCalledWith('/en?ref=blog&tab=chat', { scroll: false });
   });
 
-  it('[AC-2.7] 포트폴리오로 바꾸면 tab을 지우고, 남는 쿼리가 없으면 경로만 남긴다', () => {
+  it('[AC-2.7] 포트폴리오로 바꾸면 tab을 지우고, 남는 쿼리가 없으면 경로만 남긴다', { tags: ['regression'] }, () => {
     const withOther = renderAt('/en?tab=chat&ref=blog');
     act(() => withOther.result.current.setActiveTab('portfolio'));
     expect(replace).toHaveBeenLastCalledWith('/en?ref=blog', { scroll: false });
@@ -57,7 +57,7 @@ describe('TabProvider', () => {
     expect(replace).toHaveBeenLastCalledWith('/', { scroll: false });
   });
 
-  it('[AC-2.8] popstate가 오면 URL에서 탭 상태를 다시 읽는다', async () => {
+  it('[AC-2.8] popstate가 오면 URL에서 탭 상태를 다시 읽는다', { tags: ['regression'] }, async () => {
     const { result } = renderAt('/');
     await waitFor(() => expect(result.current.activeTab).toBe('portfolio'));
 

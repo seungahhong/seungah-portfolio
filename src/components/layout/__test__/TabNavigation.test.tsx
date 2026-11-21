@@ -36,7 +36,7 @@ const expectActive = (active: HTMLElement, inactive: HTMLElement) => {
 };
 
 describe('TabNavigation', () => {
-  it('[AC-1.1] 탭은 포트폴리오→AI 채팅 순이고 활성 탭만 선택·포커스 가능하다', () => {
+  it('[AC-1.1] 탭은 포트폴리오→AI 채팅 순이고 활성 탭만 선택·포커스 가능하다', { tags: ['regression'] }, () => {
     const { portfolio, chat } = renderTabs();
 
     expect(screen.getByRole('tablist', { name: t('ko', 'nav.tablist') })).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('TabNavigation', () => {
     expect(chat).toHaveAttribute('aria-controls', 'tabpanel-chat');
   });
 
-  it('[AC-1.2] 탭을 누르면 그 탭이 활성화된다', { tags: ['smoke'] }, async () => {
+  it('[AC-1.2] 탭을 누르면 그 탭이 활성화된다', { tags: ['smoke', 'regression'] }, async () => {
     const user = userEvent.setup();
     const { portfolio, chat } = renderTabs();
 
@@ -57,7 +57,7 @@ describe('TabNavigation', () => {
     expectActive(portfolio, chat);
   });
 
-  it('[AC-1.3] 방향키는 다음·이전 탭으로 순환 이동하고 포커스도 옮긴다', async () => {
+  it('[AC-1.3] 방향키는 다음·이전 탭으로 순환 이동하고 포커스도 옮긴다', { tags: ['regression'] }, async () => {
     const user = userEvent.setup();
     const { portfolio, chat } = renderTabs();
     portfolio.focus();
@@ -80,7 +80,7 @@ describe('TabNavigation', () => {
     expectActive(portfolio, chat);
   });
 
-  it('[AC-1.4] Home·End는 첫·마지막 탭으로 이동한다', async () => {
+  it('[AC-1.4] Home·End는 첫·마지막 탭으로 이동한다', { tags: ['regression'] }, async () => {
     const user = userEvent.setup();
     const { portfolio, chat } = renderTabs();
     portfolio.focus();

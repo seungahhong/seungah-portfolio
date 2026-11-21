@@ -33,7 +33,7 @@ const CORE_SECTIONS = [
 ];
 
 describe('챗 시스템 프롬프트 — core', () => {
-  it('[AC-5.26] 질의가 없으면 core 7개 섹션만 싣고 Details가 없다', () => {
+  it('[AC-5.26] 질의가 없으면 core 7개 섹션만 싣고 Details가 없다', { tags: ['regression'] }, () => {
     for (const locale of ['ko', 'en'] as const) {
       const prompt = buildPortfolioSystemPrompt(locale);
       for (const header of CORE_SECTIONS) expect(prompt, `${locale} ${header}`).toContain(header);
@@ -41,7 +41,7 @@ describe('챗 시스템 프롬프트 — core', () => {
     }
   });
 
-  it('[AC-5.27] core의 사실은 화면과 같은 데이터에서 온다', () => {
+  it('[AC-5.27] core의 사실은 화면과 같은 데이터에서 온다', { tags: ['regression'] }, () => {
     const prompt = buildPortfolioSystemPrompt('ko');
 
     expect(prompt).toContain(`Experience: ${experienceYears} years across ${careers.length} companies`);
@@ -64,7 +64,7 @@ describe('챗 시스템 프롬프트 — core', () => {
 });
 
 describe('챗 시스템 프롬프트 — 질문별 Details', () => {
-  it('[AC-5.28] 질문에 걸린 항목만 Details에 싣는다', () => {
+  it('[AC-5.28] 질문에 걸린 항목만 Details에 싣는다', { tags: ['regression'] }, () => {
     const body = details(buildPortfolioSystemPrompt('ko', 'MSW 도입 경험이 궁금해요'));
 
     expect(body).toContain('anchor: /career/wadiz#msw');
@@ -73,7 +73,7 @@ describe('챗 시스템 프롬프트 — 질문별 Details', () => {
     expect(body).not.toContain('anchor: /career/osstem#');
   });
 
-  it('[AC-5.29] Details 본문 총량은 로케일 예산(ko 3,600자 · en 6,120자) 이하다', () => {
+  it('[AC-5.29] Details 본문 총량은 로케일 예산(ko 3,600자 · en 6,120자) 이하다', { tags: ['regression'] }, () => {
     // 1,800 토큰 × (ko 2.0 / en 3.4 chars per token) — portfolio-context.ts의 예산 정의
     const broad = '와디즈 wadiz 프론트엔드 frontend react typescript 테스트 test 성능 performance 개선';
     const budgets = { ko: 3600, en: 6120 } as const;
@@ -86,7 +86,7 @@ describe('챗 시스템 프롬프트 — 질문별 Details', () => {
     }
   });
 
-  it('[AC-5.30] 항목 제목을 다른 언어로 물어도 같은 항목이 걸린다', () => {
+  it('[AC-5.30] 항목 제목을 다른 언어로 물어도 같은 항목이 걸린다', { tags: ['regression'] }, () => {
     const koTitle = t('ko', 'career.companies.hancom.items.webhwp.title');
     const enTitle = t('en', 'career.companies.hancom.items.webhwp.title');
 
@@ -94,7 +94,7 @@ describe('챗 시스템 프롬프트 — 질문별 Details', () => {
     expect(details(buildPortfolioSystemPrompt('ko', enTitle))).toContain('anchor: /career/hancom#webhwp');
   });
 
-  it('[AC-5.31] en 프롬프트는 영어 문구·영어 블로그 주소·같은 언어로 답하라는 지시를 쓴다', () => {
+  it('[AC-5.31] en 프롬프트는 영어 문구·영어 블로그 주소·같은 언어로 답하라는 지시를 쓴다', { tags: ['regression'] }, () => {
     const en = buildPortfolioSystemPrompt('en');
     expect(en).toContain(t('en', 'profile.headline'));
     expect(en).toContain(t('en', 'career.companies.wadiz.title'));

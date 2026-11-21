@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe('POST /api/contact — 검증', () => {
-  it('[AC-7.7] 이름·이메일·메시지가 유효하지 않으면 400이고 메일을 보내지 않는다', async () => {
+  it('[AC-7.7] 이름·이메일·메시지가 유효하지 않으면 400이고 메일을 보내지 않는다', { tags: ['regression'] }, async () => {
     withMailer();
     const longEmail = `${'a'.repeat(250)}@example.test`; // 형식은 맞지만 254자 초과
 
@@ -65,7 +65,7 @@ describe('POST /api/contact — 검증', () => {
     expect((await post({ ...valid, message: ' 1234567890 ' })).status).toBe(200);
   });
 
-  it('[AC-7.8] 입력이 유효해도 메일 자격증명이 없으면 503(fallback)이고 보내지 않는다', async () => {
+  it('[AC-7.8] 입력이 유효해도 메일 자격증명이 없으면 503(fallback)이고 보내지 않는다', { tags: ['regression'] }, async () => {
     withoutMailer();
     const res = await post(valid);
     expect(res.status).toBe(503);
@@ -78,7 +78,7 @@ describe('POST /api/contact — 검증', () => {
 });
 
 describe('POST /api/contact — 발송', () => {
-  it('[AC-7.11] 개행을 없애고 100자로 자른 이름, 다듬은 본문, 보낸 사람 이메일로 발송한다', { tags: ['smoke'] }, async () => {
+  it('[AC-7.11] 개행을 없애고 100자로 자른 이름, 다듬은 본문, 보낸 사람 이메일로 발송한다', { tags: ['smoke', 'regression'] }, async () => {
     withMailer();
     const injected = await post({ ...valid, name: '홍길동\r\nBcc: attacker@example.test', message: '  안녕하세요, 연락드립니다.  ' });
     expect(injected.status).toBe(200);
@@ -104,7 +104,7 @@ describe('POST /api/contact — 발송', () => {
     expect(longName).not.toContain('가'.repeat(101));
   });
 
-  it('[AC-7.12] 발송이 실패하면 500을 돌려준다', async () => {
+  it('[AC-7.12] 발송이 실패하면 500을 돌려준다', { tags: ['regression'] }, async () => {
     withMailer();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     sendMail.mockRejectedValueOnce(new Error('smtp down'));
@@ -114,7 +114,7 @@ describe('POST /api/contact — 발송', () => {
     expect(await res.json()).toMatchObject({ ok: false });
   });
 
-  it('[AC-7.13] 같은 IP는 1분에 3회까지 받고 4번째는 429다', async () => {
+  it('[AC-7.13] 같은 IP는 1분에 3회까지 받고 4번째는 429다', { tags: ['regression'] }, async () => {
     withoutMailer();
     const ip = nextIp();
     // 레이트리밋 판정이 검증·구성 판정보다 먼저다 — 잘못된 입력도 횟수에 들어간다

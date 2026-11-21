@@ -10,14 +10,14 @@ const get = (query = '') => GET(new Request(`http://localhost/api/chat/prompt${q
 afterEach(() => vi.unstubAllEnvs());
 
 describe('GET /api/chat/prompt', () => {
-  it('[AC-5.44] production에서는 404이고 본문이 없다', async () => {
+  it('[AC-5.44] production에서는 404이고 본문이 없다', { tags: ['regression'] }, async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const res = await get('?locale=en&q=msw');
     expect(res.status).toBe(404);
     expect(await res.text()).toBe('');
   });
 
-  it('[AC-5.45] 개발에서는 locale·q로 조립한 프롬프트를 text/plain으로 돌려준다', async () => {
+  it('[AC-5.45] 개발에서는 locale·q로 조립한 프롬프트를 text/plain으로 돌려준다', { tags: ['regression'] }, async () => {
     vi.stubEnv('NODE_ENV', 'development');
 
     const withQuery = await get('?locale=en&q=MSW');

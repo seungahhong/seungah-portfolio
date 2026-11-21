@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('루트 메타데이터', () => {
-  it('[AC-11.6] 로케일별 canonical·hreflang을 내고 OG alternateLocale은 반대 로케일이다', () => {
+  it('[AC-11.6] 로케일별 canonical·hreflang을 내고 OG alternateLocale은 반대 로케일이다', { tags: ['regression'] }, () => {
     const ko = buildRootMetadata('ko');
     const en = buildRootMetadata('en');
 
@@ -42,7 +42,7 @@ describe('루트 메타데이터', () => {
     expect(ko.title).not.toEqual(en.title);
   });
 
-  it('[AC-11.7] google 토큰이 하나도 없으면 google 항목을 생략하고, naver 토큰은 other 메타로 싣는다', async () => {
+  it('[AC-11.7] google 토큰이 하나도 없으면 google 항목을 생략하고, naver 토큰은 other 메타로 싣는다', { tags: ['regression'] }, async () => {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION', ' , ');
     vi.stubEnv('NEXT_PUBLIC_NAVER_SITE_VERIFICATION', 'naver-x');
@@ -60,7 +60,7 @@ describe('루트 메타데이터', () => {
 });
 
 describe('경력 상세 메타데이터', () => {
-  it('[AC-11.8] 제목은 "회사명 — 기간", 설명은 요약이고 /career/{slug}의 hreflang과 기술 10개까지의 키워드를 낸다', () => {
+  it('[AC-11.8] 제목은 "회사명 — 기간", 설명은 요약이고 /career/{slug}의 hreflang과 기술 10개까지의 키워드를 낸다', { tags: ['regression'] }, () => {
     const career = getCareerDetail('wadiz')!;
     const name = t('en', 'career.companies.wadiz.title');
     const metadata = buildCareerMetadata('en', 'wadiz');
@@ -78,7 +78,7 @@ describe('경력 상세 메타데이터', () => {
     expect(metadata.keywords).toEqual([name, career.legalName, ...career.techStack.slice(0, 10)]);
   });
 
-  it('[AC-11.9] 없는 slug는 빈 메타데이터를 돌려준다', () => {
+  it('[AC-11.9] 없는 slug는 빈 메타데이터를 돌려준다', { tags: ['regression'] }, () => {
     expect(buildCareerMetadata('ko', 'no-such-company')).toEqual({});
   });
 });

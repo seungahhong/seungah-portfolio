@@ -20,14 +20,14 @@ const moreText = (locale: Locale) =>
   new RegExp(`^${t(locale, 'career.more').replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{count}', '\\d+')}$`);
 
 describe('CareerCard', () => {
-  it('[AC-17.1] 카드 제목과 상세 보기는 로케일 상세 경로로 간다', () => {
+  it('[AC-17.1] 카드 제목과 상세 보기는 로케일 상세 경로로 간다', { tags: ['regression'] }, () => {
     const { card } = renderCard('wadiz', 'en');
     expect(card.getByRole('link', { name: t('en', 'career.companies.wadiz.title') })).toHaveAttribute('href', '/en/career/wadiz');
     expect(card.getByRole('link', { name: t('en', 'career.details') })).toHaveAttribute('href', '/en/career/wadiz');
     expect(card.getByAltText(t('en', 'career.companies.wadiz.logoAlt'))).toBeInTheDocument();
   });
 
-  it('[AC-17.2] 대표 항목은 앞에서 4개까지만 해시 링크로 보이고, 나머지 수를 알린다', () => {
+  it('[AC-17.2] 대표 항목은 앞에서 4개까지만 해시 링크로 보이고, 나머지 수를 알린다', { tags: ['regression'] }, () => {
     const { career, card } = renderCard('wadiz', 'ko');
     expect(career.items.length).toBeGreaterThan(PREVIEW);
 
@@ -41,7 +41,7 @@ describe('CareerCard', () => {
     expect(card.getByText(t('ko', 'career.more', { count: career.items.length - PREVIEW }))).toBeInTheDocument();
   });
 
-  it('[AC-17.3] 기술 배지는 앞에서 8개까지만 보이고, 항목이 4개 이하면 나머지 안내가 없다', () => {
+  it('[AC-17.3] 기술 배지는 앞에서 8개까지만 보이고, 항목이 4개 이하면 나머지 안내가 없다', { tags: ['regression'] }, () => {
     const wadiz = renderCard('wadiz', 'ko');
     expect(wadiz.career.techStack.length).toBeGreaterThan(TECH);
     for (const tech of wadiz.career.techStack.slice(0, TECH)) expect(wadiz.card.getByText(tech)).toBeInTheDocument();

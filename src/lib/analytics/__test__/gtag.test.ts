@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe('GA4 gtag 래퍼', () => {
-  it('[AC-15.1] 측정 ID가 없거나 production이 아니면 아무것도 큐에 넣지 않는다', async () => {
+  it('[AC-15.1] 측정 ID가 없거나 production이 아니면 아무것도 큐에 넣지 않는다', { tags: ['regression'] }, async () => {
     for (const env of [
       { id: '', nodeEnv: 'production' },
       { id: 'G-TEST', nodeEnv: 'development' },
@@ -38,7 +38,7 @@ describe('GA4 gtag 래퍼', () => {
     }
   });
 
-  it('[AC-15.2] init은 js → config(send_page_view:false) 순서로, 배열이 아닌 arguments 객체를 큐에 넣는다', async () => {
+  it('[AC-15.2] init은 js → config(send_page_view:false) 순서로, 배열이 아닌 arguments 객체를 큐에 넣는다', { tags: ['regression'] }, async () => {
     const gtag = await loadGtag({ id: 'G-TEST', nodeEnv: 'production' });
     gtag.init();
 
@@ -52,7 +52,7 @@ describe('GA4 gtag 래퍼', () => {
     expect(config).toEqual(['config', 'G-TEST', { send_page_view: false }]);
   });
 
-  it('[AC-15.3] pageview는 현재 주소·문서 제목을, event는 category·label·value를 GA4 이름으로 보낸다', async () => {
+  it('[AC-15.3] pageview는 현재 주소·문서 제목을, event는 category·label·value를 GA4 이름으로 보낸다', { tags: ['regression'] }, async () => {
     const gtag = await loadGtag({ id: 'G-TEST', nodeEnv: 'production' });
     window.history.pushState(null, '', '/en/career/wadiz?tab=career');
     document.title = '경력 상세';

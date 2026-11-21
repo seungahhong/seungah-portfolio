@@ -8,7 +8,7 @@ import { JsonLd } from '../JsonLd';
  * (unit 프로젝트는 node 환경이고 .tsx를 포함하지 않으므로 createElement로 렌더한다).
  */
 describe('JsonLd', () => {
-  it('[AC-12.9] <를 \\u003c로 이스케이프해 스크립트를 조기 종료시키지 않고, 파싱하면 원본과 같다', () => {
+  it('[AC-12.9] <를 \\u003c로 이스케이프해 스크립트를 조기 종료시키지 않고, 파싱하면 원본과 같다', { tags: ['regression'] }, () => {
     const schema = { '@type': 'Person', name: '</script><script>alert(1)</script>', nested: { tag: '<b>' } };
     const html = renderToStaticMarkup(createElement(JsonLd, { schema }));
 

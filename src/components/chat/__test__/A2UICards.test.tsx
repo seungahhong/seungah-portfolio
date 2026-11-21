@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('A2UICards', () => {
-  it('[AC-5.17] 경력 질문엔 회사 카드, 프로필 질문엔 프로필 카드를 붙이고 무관하면 아무것도 붙이지 않는다', () => {
+  it('[AC-5.17] 경력 질문엔 회사 카드, 프로필 질문엔 프로필 카드를 붙이고 무관하면 아무것도 붙이지 않는다', { tags: ['regression'] }, () => {
     const career = render(
       <I18nProvider locale="en">
         <A2UICards userMessage="Tell me about your Wadiz career" />
@@ -58,7 +58,7 @@ describe('A2UICards', () => {
    * KNOWN DEFECT — `it.fails`: 기대는 그대로 두고 "현재 실패함"을 기록한다(실측: max 7).
    * CareerResponseCard가 `Math.min(i + 1, 6)`으로 고쳐지면 이 테스트가 빨갛게 바뀐다 → 그때 `.fails`를 지운다.
    */
-  it.fails('[AC-5.18] 경력 카드의 stagger 클래스는 회사가 늘어도 1~6 안이다', async () => {
+  it.fails('[AC-5.18] 경력 카드의 stagger 클래스는 회사가 늘어도 1~6 안이다', { tags: ['regression'] }, async () => {
     // 9 locator 사유: 애니메이션 지연 클래스에는 role·이름·텍스트가 없다(사다리 1~8 불가).
     // 결합 비용: 클래스명(구현 세부)에 묶이지만, 지키려는 규칙 자체가 "존재하는 클래스명만 쓴다"이다.
     vi.resetModules();

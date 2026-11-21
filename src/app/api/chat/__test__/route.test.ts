@@ -38,7 +38,7 @@ const withoutKey = () => vi.stubEnv('GROQ_API_KEY', '');
 const silenceErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 
 describe('GET /api/chat', () => {
-  it('[AC-5.38] 자격증명 유무를 available로 알린다', { tags: ['smoke'] }, async () => {
+  it('[AC-5.38] 자격증명 유무를 available로 알린다', { tags: ['smoke', 'regression'] }, async () => {
     withoutKey();
     expect(await (await GET()).json()).toEqual({ available: false });
     withKey();
@@ -47,7 +47,7 @@ describe('GET /api/chat', () => {
 });
 
 describe('POST /api/chat — 입력', () => {
-  it('[AC-5.39] 자격증명이 없으면 본문을 읽기 전에 503을 돌려준다', async () => {
+  it('[AC-5.39] 자격증명이 없으면 본문을 읽기 전에 503을 돌려준다', { tags: ['regression'] }, async () => {
     withoutKey();
     const valid = await post({ message: '안녕' });
     expect(valid.status).toBe(503);
@@ -57,7 +57,7 @@ describe('POST /api/chat — 입력', () => {
     expect((await post('not json')).status).toBe(503);
   });
 
-  it('[AC-5.40] 메시지가 없거나 공백·문자열이 아니면, 또는 history가 20개를 넘으면 400이다', async () => {
+  it('[AC-5.40] 메시지가 없거나 공백·문자열이 아니면, 또는 history가 20개를 넘으면 400이다', { tags: ['regression'] }, async () => {
     withKey();
     server.use(groqStreamOk());
 
@@ -73,7 +73,7 @@ describe('POST /api/chat — 입력', () => {
 });
 
 describe('POST /api/chat — 응답', () => {
-  it('[AC-5.41] 상류 텍스트를 text/plain 스트림으로 흘리고 캐시·MIME 스니핑을 막는다', { tags: ['smoke'] }, async () => {
+  it('[AC-5.41] 상류 텍스트를 text/plain 스트림으로 흘리고 캐시·MIME 스니핑을 막는다', { tags: ['smoke', 'regression'] }, async () => {
     withKey();
     const sent: SentCompletion[] = [];
     server.use(groqStreamOk((body) => sent.push(body), [chunk('응답 '), chunk('본문')]));
@@ -95,7 +95,7 @@ describe('POST /api/chat — 응답', () => {
     expect(sent[1].messages[0].content).toContain('한국어로 질문하면 한국어로');
   });
 
-  it('[AC-5.42] 같은 IP는 1분에 10회까지 받고 11번째는 429, 다른 IP는 따로 세고 1분 뒤 다시 받는다', async () => {
+  it('[AC-5.42] 같은 IP는 1분에 10회까지 받고 11번째는 429, 다른 IP는 따로 세고 1분 뒤 다시 받는다', { tags: ['regression'] }, async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-07T10:00:00Z'));
     // 자격증명을 비워 상류 호출 없이 레이트리밋만 본다(레이트리밋 판정이 구성 판정보다 먼저다)
@@ -113,7 +113,7 @@ describe('POST /api/chat — 응답', () => {
     expect((await post({ message: 'hi' }, ip)).status).toBe(503);
   });
 
-  it('[AC-5.43] 상류 쿼터·429 오류는 429로, 그 밖의 상류 오류는 500으로 돌려준다', async () => {
+  it('[AC-5.43] 상류 쿼터·429 오류는 429로, 그 밖의 상류 오류는 500으로 돌려준다', { tags: ['regression'] }, async () => {
     withKey();
     silenceErrors();
 

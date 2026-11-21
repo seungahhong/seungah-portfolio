@@ -6,7 +6,7 @@ import { SITE_URL } from '@/lib/seo/config';
 type Rule = { userAgent?: string | string[]; allow?: string | string[]; disallow?: string | string[] };
 
 describe('robots.txt', () => {
-  it('[AC-14.3] 전체 봇과 주요 AI 크롤러를 명시 허용하고 /api/만 막으며 사이트맵을 알린다', () => {
+  it('[AC-14.3] 전체 봇과 주요 AI 크롤러를 명시 허용하고 /api/만 막으며 사이트맵을 알린다', { tags: ['smoke', 'regression'] }, () => {
     const result = robots();
     const rules = ([] as Rule[]).concat(result.rules as Rule | Rule[]);
     const agents = (rule: Rule) => ([] as string[]).concat(rule.userAgent ?? []);

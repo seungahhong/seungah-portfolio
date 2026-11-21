@@ -15,10 +15,14 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     // durable 스위트 태그. strictTags(기본 true)라 여기 선언하지 않은 태그를 쓰면 에러다.
-    // regression은 태그가 아니라 기본체다(옵션 B) — vitest 전량에서 nightly만 뺀다(`--tagsFilter='!nightly'`).
-    // smoke는 그 안에서 잘라낸 부분집합이고, nightly는 게이트 밖으로 뺀 carve-out이다.
+    // 옵션 A(멀티태그) — AC 기반 테스트는 전부 regression을 명시로 지닌다.
+    // 태그는 describe가 아니라 **각 it에** 단다 — 테스트 한 줄만 보고 멤버십을 판정할 수 있어야 하고,
+    // describe 밖으로 테스트를 옮기거나 블록을 나눌 때 태그가 조용히 빠지지 않게 하기 위해서다.
+    // smoke 테스트는 ['smoke', 'regression']을 함께 지니므로 smoke ⊆ regression, nightly는 regression을 갖지 않는 carve-out이다.
+    // ID 없는 nightly fuzz가 있어 "전량 − nightly"(옵션 B)보다 명시 태그가 멤버십을 단언하기 쉽다.
     tags: [
       { name: 'smoke', description: '넓고 얕은 배포 게이트 — test:smoke (비-E2E만)' },
+      { name: 'regression', description: '인수조건(AC) 기반 비회귀 — test:regression. smoke를 모두 포함한다' },
       {
         name: 'nightly',
         description: '매 실행 시드가 바뀌는 무작위 탐색(fuzz) — test:nightly. 머지 차단 게이트에 두지 않는다',
@@ -39,7 +43,8 @@ export default defineConfig({
           name: 'integration',
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.ts'],
-          include: ['src/{components,hooks}/**/__test__/**/*.test.{ts,tsx}'],
+          // src/app 아래 .tsx 테스트(클라이언트 페이지 렌더)는 DOM이 필요해 여기서 돈다. .ts는 integration-api(node).
+          include: ['src/{components,hooks}/**/__test__/**/*.test.{ts,tsx}', 'src/app/**/__test__/**/*.test.tsx'],
         },
       },
       {

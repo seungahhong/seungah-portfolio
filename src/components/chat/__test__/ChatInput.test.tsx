@@ -31,7 +31,7 @@ function renderInput(props: { disabled?: boolean; locale?: Locale; context?: Loc
 }
 
 describe('ChatInput', () => {
-  it('[AC-5.1] Enter는 앞뒤 공백을 뗀 메시지를 보내고 입력을 비우며, Shift+Enter는 줄만 바꾼다', async () => {
+  it('[AC-5.1] Enter는 앞뒤 공백을 뗀 메시지를 보내고 입력을 비우며, Shift+Enter는 줄만 바꾼다', { tags: ['regression'] }, async () => {
     const user = userEvent.setup();
     const { onSend, textbox } = renderInput();
 
@@ -44,7 +44,7 @@ describe('ChatInput', () => {
     expect(textbox).toHaveValue('첫 줄\n둘째 줄');
   });
 
-  it('[AC-5.2] 비었거나 공백뿐이거나 비활성이면 전송 버튼이 막히고 보내지 않는다', async () => {
+  it('[AC-5.2] 비었거나 공백뿐이거나 비활성이면 전송 버튼이 막히고 보내지 않는다', { tags: ['regression'] }, async () => {
     const user = userEvent.setup();
     const enabled = renderInput();
     expect(enabled.send).toBeDisabled();
@@ -58,7 +58,7 @@ describe('ChatInput', () => {
     expect(enabled.send).toBeEnabled();
   });
 
-  it('[AC-5.3] locale prop 문구가 컨텍스트 로케일보다 우선하고, 비활성 상태면 입력도 막는다', () => {
+  it('[AC-5.3] locale prop 문구가 컨텍스트 로케일보다 우선하고, 비활성 상태면 입력도 막는다', { tags: ['regression'] }, () => {
     // 하이드레이션 전에도 서버 로케일로 그려져야 한 화면에 두 언어가 섞이지 않는다(references/i18n.md)
     const { textbox, send, onSend } = renderInput({ context: 'ko', locale: 'en', disabled: true });
     expect(screen.getByPlaceholderText(t('en', 'chat.placeholder'))).toBe(textbox);

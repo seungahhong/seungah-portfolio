@@ -30,7 +30,7 @@ function captureRequest(events?: unknown[]) {
 }
 
 describe('Groq 스트리밍 — 구성', () => {
-  it('[AC-5.32] 키가 없으면 미구성으로 보고, 상류를 부르지 않고 거부한다', async () => {
+  it('[AC-5.32] 키가 없으면 미구성으로 보고, 상류를 부르지 않고 거부한다', { tags: ['regression'] }, async () => {
     vi.stubEnv('GROQ_API_KEY', '');
     const sent = captureRequest();
 
@@ -44,7 +44,7 @@ describe('Groq 스트리밍 — 구성', () => {
 });
 
 describe('Groq 스트리밍 — 상류로 보내는 대화', () => {
-  it('[AC-5.33] system → 최근 히스토리 → 이번 메시지 순으로 보내고, user가 아닌 역할은 assistant로 보낸다', async () => {
+  it('[AC-5.33] system → 최근 히스토리 → 이번 메시지 순으로 보내고, user가 아닌 역할은 assistant로 보낸다', { tags: ['regression'] }, async () => {
     withKey();
     const sent = captureRequest();
     const history: ChatMessage[] = [
@@ -66,7 +66,7 @@ describe('Groq 스트리밍 — 상류로 보내는 대화', () => {
     ]);
   });
 
-  it('[AC-5.34] 히스토리는 최근 6턴·총 2,000자 안에서 최근 것부터 남기고 시간 순서를 지킨다', async () => {
+  it('[AC-5.34] 히스토리는 최근 6턴·총 2,000자 안에서 최근 것부터 남기고 시간 순서를 지킨다', { tags: ['regression'] }, async () => {
     withKey();
     const sent = captureRequest();
 
@@ -93,7 +93,7 @@ describe('Groq 스트리밍 — 상류로 보내는 대화', () => {
     expect(kept[0].startsWith('B')).toBe(true);
   });
 
-  it('[AC-5.35] 상세 본문은 이번 질문만이 아니라 앞선 사용자 발화까지 보고 고른다', async () => {
+  it('[AC-5.35] 상세 본문은 이번 질문만이 아니라 앞선 사용자 발화까지 보고 고른다', { tags: ['regression'] }, async () => {
     withKey();
     const sent = captureRequest();
 
@@ -112,7 +112,7 @@ describe('Groq 스트리밍 — 상류로 보내는 대화', () => {
 });
 
 describe('Groq 스트리밍 — 응답', () => {
-  it('[AC-5.36] 상류 SSE의 텍스트 델타를 순서대로 이어 붙인 바이트 스트림을 돌려준다', async () => {
+  it('[AC-5.36] 상류 SSE의 텍스트 델타를 순서대로 이어 붙인 바이트 스트림을 돌려준다', { tags: ['regression'] }, async () => {
     withKey();
     // 역할만 있는 첫 청크·빈 델타·종료 청크는 텍스트가 없으므로 건너뛰어야 한다
     captureRequest([fixtures.ok200.chunks[0], chunk('첫째 '), chunk(''), chunk('둘째'), fixtures.ok200.chunks[3]]);
@@ -121,7 +121,7 @@ describe('Groq 스트리밍 — 응답', () => {
     expect(text).toBe('첫째 둘째');
   });
 
-  it('[AC-5.37] 상류 오류는 호출자에게 거부로 전파되고 메시지에 상태 코드가 남는다', async () => {
+  it('[AC-5.37] 상류 오류는 호출자에게 거부로 전파되고 메시지에 상태 코드가 남는다', { tags: ['regression'] }, async () => {
     withKey();
 
     // 라우트는 이 메시지의 '429'로 쿼터 초과를 판별한다(app/api/chat/route.ts) — 그래서 상태 코드가 남아야 한다
