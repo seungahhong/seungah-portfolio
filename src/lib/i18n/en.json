@@ -155,10 +155,16 @@
     "more": "+{count} more",
     "details": "View details",
     "anchorLabel": "item link",
+    "image": {
+      "open": "View larger image",
+      "close": "Close"
+    },
     "breadcrumb": "Breadcrumb",
     "related": "Other roles",
     "section": {
       "technical": "Engineering",
+      "improvement": "Engineering Improvements",
+      "ai": "AI Work",
       "work": "Product Work"
     },
     "labels": {
@@ -184,68 +190,51 @@
         "description": "Covered the entire funding, store, and Maker Studio domain — built the store detail page and the global Maker Studio from scratch, drove the incremental React migration of the legacy JSP monolith, led the move to the AWS EKS cloud, and established a Claude Code-based AI development workflow.",
         "summary": "Owned every area of the maker services — funding, store, and the maker page studio — and carried out a generational shift from legacy (JSP) to a modern stack (React, Vite, pnpm), from domestic to global, and from IDC to the cloud.",
         "items": {
-          "fe-process": {
-            "title": "Proposed and Introduced the FE Development Process",
-            "linkTitle": "FE development process article",
-            "imageAlts": [
-              "FE development process diagram"
-            ],
-            "points": [
-              "Established planning/design/API review, technology adoption review, development schedule estimation, and follow-up task management as a single development process and rolled it out to the team.",
-              "Proposed it directly to the team to make development schedule estimation practical and to catch missing items; it is now used as the standard for running projects.",
-              "Introduced Storybook, API interface sharing, and MSW so work could proceed in parallel with other departments, improving development speed and efficiency.",
-              "Continued follow-up work such as performance and web accessibility improvements even after development was complete, raising service quality and stability."
-            ]
-          },
-          "msw": {
-            "title": "Introduced MSW (Mocking Service) and Built a Mock Data System",
-            "linkTitle": "MSW (mocking library) adoption article",
-            "imageAlts": [
-              "MSW mock server architecture diagram",
-              "Screen with MSW mock data applied"
-            ],
-            "points": [
-              "Built an FE-only mock server with MSW so the frontend could carry out data integration and validation even before the BE APIs were finished.",
-              "Received API interfaces in advance during the development phase to define mock data, enabling parallel BE/FE development and early planning and design review.",
-              "Reused the same mock data across the mock server, Storybook, unit tests, and Playwright to lower maintenance cost."
-            ]
-          },
           "productivity": {
-            "title": "Development Productivity Improvements",
+            "title": "Build and Runtime Modernization and Development Standardization",
             "linkTitle": "CRA to Vite migration article",
             "imageAlts": [],
             "points": [
-              "Upgraded packages (React v16.8 → v18.2) to make the latest ecosystem based on concurrent rendering available.",
-              "Migrated the build system from webpack (CRA) to Vite 6.0, improving dev server startup and build speed.",
-              "Switched from yarn classic to pnpm, resolving phantom dependency and storage space issues.",
-              "Applied FSD (Feature-Sliced Design) architecture to make layer boundaries explicit."
+              "Upgraded React step by step (v16.8 → v18 → v19) and migrated Next.js 12 → 13, making the latest ecosystem based on concurrent rendering available.",
+              "Migrated the build system from webpack (CRA) to Vite and kept pace up to Vite 8 and Node.js 22, improving dev server startup and build speed. Also moved the Maker Center admin from CRA to Vite 8, ESLint 10, and TypeScript 7.",
+              "Switched from yarn classic to pnpm and then to a root pnpm workspace, resolving phantom dependency and storage space issues.",
+              "Established planning/design/API review, technology adoption review, development schedule estimation, and follow-up task management as a single development process and rolled it out to the team.",
+              "Proposed it directly to the team to make development schedule estimation practical and to catch missing items; it is now used as the standard for running projects.",
+              "Introduced Storybook, API interface sharing, and MSW so work could proceed in parallel with other departments, improving development speed and efficiency.",
+              "Continued follow-up work such as performance and web accessibility improvements even after development was complete, raising service quality and stability.",
+              "Standardized ESLint (flat config), Prettier, stylelint, and husky across the entire studio in one pass, eliminating code style debates.",
+              "Removed repetitive work with scheduled workflows — automatic merging of localization branches and regular release branch preparation."
             ]
           },
-          "standardization": {
-            "title": "Development Standardization and Automation of Repetitive Work",
-            "imageAlts": [],
-            "points": [
-              "Standardized ESLint 9 (flat config), Prettier, stylelint, and husky across the entire studio in one pass, eliminating code style debates.",
-              "Automated the commit convention as a skill, enforcing issue key and type formats.",
-              "Removed repetitive work with scheduled workflows — automatic merging of localization branches and regular release branch preparation.",
-              "Kept automated PR code review (Claude Code Action) resident in CI, shortening review lead time."
-            ]
-          },
-          "stability": {
-            "title": "Service Stability Improvements (Test Automation · Observability)",
-            "linkTitle": "Playwright adoption article",
+          "msw": {
+            "title": "Service Stability through Test Automation and an MSW Mocking System",
+            "linkTitle": "MSW (mocking library) adoption article",
+            "links": {
+              "test-layering-harness": "Layered tests from acceptance criteria (test-layering-harness) article"
+            },
             "imageAlts": [
+              "MSW mock server architecture diagram",
+              "Screen with MSW mock data applied",
               "Playwright E2E test run results"
             ],
             "points": [
-              "Introduced Vitest unit/integration tests and Playwright E2E tests to quickly identify and respond to live issues that increased as the service expanded.",
-              "Wrote test code based on the QA team's verification scenarios and built the developer verification flow into an automation server.",
-              "Wired up GitHub Actions scheduled runs, live-environment run guards, and Slack notifications so failures are detected immediately.",
-              "Set up Storybook with MSW and react-query integrated, creating a development environment where screens can be verified without APIs.",
-              "Started with Cypress sanity tests, migrated to Playwright E2E, and built independent E2E workspaces per app.",
-              "Improved test robustness — replaced data-testid-dependent selectors with role queries and locale-agnostic label matchers, and changed immediate assertions to waitFor-based waits so tests do not break across languages and environments.",
-              "Improved type safety by removing ts-ignore, and added a check for the existence of i18n localization keys to prevent runtime errors caused by missing translation keys.",
-              "Operated Sentry-based frontend error monitoring, managing release attributes in code and separating attributes per environment."
+              "Built an FE-only mock server with MSW so the frontend could carry out data integration and validation even before the BE APIs were finished, and used API interfaces shared in advance to enable parallel BE/FE development and early planning and design review.",
+              "Reused the same mock data across the mock server, Storybook, unit tests, and Playwright to lower maintenance cost.",
+              "Introduced Vitest unit/integration tests and Playwright E2E tests, and automated the developer verification flow based on the QA team's verification scenarios.",
+              "Started with Cypress sanity tests, migrated to Playwright E2E, and built independent E2E workspaces for the funding, store, and startup studios with GitHub Actions scheduled runs and Slack notifications.",
+              "Separated a state-pinned mock lane from a live-environment lane, and split CI execution scope by stage with a smoke, regression, and nightly suite tag system.",
+              "Replaced data-testid-dependent selectors with role queries and locale-agnostic label matchers, and immediate assertions with waitFor-based waits, so tests do not break across languages and environments.",
+              "Prevented runtime errors from missing translation keys by removing ts-ignore and checking i18n key existence, and operated Sentry error monitoring (code-managed releases, per-environment attributes, source map builds)."
+            ]
+          },
+          "fullstack-devops": {
+            "title": "Cloud Migration and Full-stack / DevOps Expansion",
+            "imageAlts": [],
+            "points": [
+              "Migrated from the IDC environment to the AWS EKS cloud — injected common and per-service ConfigMaps separately with Spring Cloud Kubernetes Config.",
+              "Separated static host environment variables for the studio cloud migration, and handled host URL externalization, CORS cleanup, and domain switching.",
+              "Completed the migration that handed URL mapping from the legacy system (Spring MVC + JSP) over to the new frontend/cloud, alongside JSON-LD-based SEO cleanup.",
+              "Built a multi-environment deployment pipeline based on GitHub Actions OIDC, eliminating long-lived access keys, and configured service environments with Helm charts, moving secrets out of code into environment variables."
             ]
           },
           "performance": {
@@ -258,64 +247,52 @@
               "Improved the bundle splitting strategy with per-tab rendering optimization and design system chunk merging."
             ]
           },
+          "ai-code-rag": {
+            "title": "Built an In-house Code RAG and a Design System MCP",
+            "imageAlts": [],
+            "points": [
+              "Built an in-house code RAG — composed of semantic + keyword hybrid search (combined with RRF), reranker re-ranking, structural chunking at the function/class level, and Git diff-based incremental synchronization.",
+              "Exposed it through an MCP interface so Claude Code can search in-house code directly.",
+              "Built a design system MCP server that maps Figma design system components to code components.",
+              "Bidirectional design ↔ code automation — added skills that automatically generate code from Figma and Claude Design, and generate Figma designs from code."
+            ]
+          },
           "ai-workflow": {
-            "title": "Built an AI Development Workflow (Claude Code-based Plugins · Skills · Harnesses)",
+            "title": "Built a Claude Code-based AI Development Workflow (Plugins · Skills · Harnesses)",
             "linkTitle": "Frontend harness engineering article",
             "imageAlts": [],
             "points": [
+              "Created the studio CLAUDE.md and organized it into component rules, web accessibility guidelines, and per-topic documents, keeping the development guidelines agents follow inside the repository.",
               "Codified the entire development process into an executable pipeline (research → prd → develop → review → verify orchestrator).",
-              "Designed a cost-optimal order — five static analyses run in parallel up front, and the expensive E2E verification runs only when they pass.",
-              "meta-harness — built a meta loop that diagnoses and improves defects in the harness itself (docs, agents, hooks). It preserves signals as raw traces without summarization, fans out failure diagnosis in parallel, and enforces additive-first patches that do not regress what already exists, along with user approval gates.",
               "product-spec — a 7-stage harness running from planning draft → PRD → adversarial validation → acceptance criteria (Given-When-Then) that validates planning quality before development begins.",
               "Enforced deterministic guardrails as hooks — blocking dangerous commands, blocking creation of sensitive files, and automatic linting. Applied the branching principle that \"anything requiring judgment is a rule, anything that must be obeyed is a hook.\"",
-              "Design-to-code automation — built a skill that automatically generates design system components and email templates from Figma.",
-              "In-house code RAG — composed of semantic + keyword hybrid search (combined with RRF), reranker re-ranking, structural chunking at the function/class level, Git diff-based incremental synchronization, and dual REST and MCP interfaces."
+              "Automated the commit convention as a skill to enforce issue key and type formats, and kept automated PR code review (Claude Code Action) resident in CI, shortening review lead time."
+            ]
+          }
+        },
+        "works": {
+          "work-pricing": {
+            "title": "Maker Home Revamp and 2026 Pricing Plan Revamp",
+            "points": [
+              "Revamped the maker home to raise maker DAU, applying a new service IA and a studio-wide global header and sidebar across the funding and store studios.",
+              "Split fee items for the 2026 pricing plan revamp and reflected it across every billing point — studio common, news updates, Data Plus, and per-language story writing — along with settlement and deferred-payment policy changes.",
+              "Handled follow-up policy changes such as the overseas maker fee adjustment and the end of the Starter plan."
             ]
           },
-          "legacy-monolith": {
-            "title": "Maintenance and Incremental Modernization of the Legacy Monolith (Spring MVC + JSP)",
-            "imageAlts": [],
+          "work-global": {
+            "title": "Global Service Transition",
             "points": [
-              "Ran a hybrid structure that mounts React components inside JSP screens.",
-              "Owned the ongoing reflection of legal and policy revisions (including terms version management) for 5 years.",
-              "Completed the migration that handed URL mapping from the legacy system over to the new frontend/cloud, alongside JSON-LD-based SEO cleanup."
+              "Converted a domestic-only service into an i18next-based global multilingual service (Korean text extraction → AI translation → localization, with an automated translation synchronization pipeline in operation).",
+              "Built the global Maker Studio from scratch — global settings for exchange rate, currency, and country, reward design, settlement information/settlement history, maker information, and global 1:1 inquiries.",
+              "Rolled out the global B2B maker service in stages (releases 1–4) and expanded maker languages to Japanese and Simplified Chinese."
             ]
           },
-          "fullstack-devops": {
-            "title": "Full-stack / DevOps Expansion",
-            "imageAlts": [],
+          "work-commerce-ops": {
+            "title": "Built Commerce Operations Tools",
             "points": [
-              "Developed Spring Boot backend APIs directly — tiered admin permissions and stored before/after snapshot audit logs to secure traceability.",
-              "Reduced the attack surface by removing risky APIs and consolidated account issuance into a single controlled procedure (handling security on both the \"add features\" and \"remove risk\" sides / ISMS compliance).",
-              "Migrated from the IDC environment to the AWS EKS cloud — injected common and per-service ConfigMaps separately with Spring Cloud Kubernetes Config.",
-              "Built a multi-environment deployment pipeline based on GitHub Actions OIDC, eliminating long-lived access keys.",
-              "Configured service environments with Helm charts and moved secrets out of code, externalizing them into environment variables.",
-              "Handled the cloud migration on the frontend side by externalizing host URLs into environment variables and reorganizing CORS."
-            ]
-          },
-          "store-detail": {
-            "title": "Built the Wadiz Store Detail Page from Scratch",
-            "linkTitle": "Wadiz Store launch news",
-            "imageAlts": [
-              "Wadiz store detail page main screen",
-              "Wadiz store detail page purchase process screen"
-            ],
-            "points": [
-              "The first large-scale ownership project taken end to end from a blank slate — component design, API integration, the payment flow, responsive and image optimization, and post-launch stabilization.",
-              "Developed the store detail page main UI and its tabs (story, satisfaction reviews, returns/exchanges).",
-              "Implemented the purchase process including product option selection and inventory quantity management."
-            ]
-          },
-          "supporter-club": {
-            "title": "Launched Wadiz Membership (Supporter Club)",
-            "linkTitle": "Wadiz Membership (Supporter Club) introduction",
-            "imageAlts": [
-              "Wadiz Supporter Club introduction screen",
-              "Wadiz Supporter Club sign-up process screen"
-            ],
-            "points": [
-              "Owned the Supporter Club UI and the entire supporter side, which delivers a range of membership content and benefits within the Wadiz service.",
-              "Developed funding/store payments, the Supporter Club sign-up process, and Supporter Club event pages."
+              "Built a consignment shipping service (home, sales management, inbound requests) from scratch with support for bulk Excel registration.",
+              "Implemented bulk shipping management and bulk product price editing.",
+              "Implemented the new \"open a store without funding\" flow across the studio, admin, and supporter surfaces."
             ]
           },
           "reward-option": {
@@ -331,57 +308,23 @@
               "Revamped the reward selection, funding payment, and scheduled payment flows across three phases, P1 through P3."
             ]
           },
-          "maker-studio": {
-            "title": "Operating the Funding/Store Maker Studio",
-            "linkTitle": "Reward Maker Studio revamp announcement",
-            "imageAlts": [
-              "Wadiz funding Maker Studio screen",
-              "Wadiz funding detail page screen"
-            ],
-            "points": [
-              "Developed the Maker Studio features and UI required to create funding projects.",
-              "Continuously owned maintenance and operational issue response for the supporter (funding, store) and maker (studio) services."
-            ]
-          }
-        },
-        "works": {
-          "work-global": {
-            "title": "Global Service Transition",
-            "points": [
-              "Converted a domestic-only service into an i18next-based global multilingual service (Korean text extraction → AI translation → localization, with an automated translation synchronization pipeline in operation).",
-              "Built the global Maker Studio from scratch — global settings for exchange rate, currency, and country, reward design, settlement information/settlement history, maker information, and global 1:1 inquiries."
-            ]
-          },
-          "work-pricing": {
-            "title": "Pricing Plan Revamp and Maker Home (Dashboard) Revamp",
-            "points": [
-              "Completely revamped the maker pricing plan system and the maker home dashboard."
-            ]
-          },
-          "work-commerce-ops": {
-            "title": "Built Commerce Operations Tools",
-            "points": [
-              "Built a consignment shipping service (home, sales management, inbound requests) from scratch with support for bulk Excel registration.",
-              "Implemented bulk shipping management and bulk product price editing.",
-              "Implemented the new \"open a store without funding\" flow across the studio, admin, and supporter surfaces."
-            ]
-          },
-          "work-story": {
-            "title": "Built the Story Domain from Scratch",
-            "points": [
-              "Built the story domain from scratch, including story detail/home, story translation, and multilingual support."
-            ]
-          },
           "work-preorder": {
             "title": "Built Pre-order and Global/Encore Funding from Scratch",
             "points": [
-              "Built the pre-order service and the global/encore funding services from scratch."
+              "Built the pre-order service (Phase 1) and the global/encore funding services (Phases 2–3) from scratch.",
+              "Completed the supporter-side follow-up work and cleanup of remaining issues after the pre-order renewal."
             ]
           },
-          "work-cloud": {
-            "title": "Cloud Migration Support",
+          "supporter-club": {
+            "title": "Launched Wadiz Membership (Supporter Club)",
+            "linkTitle": "Wadiz Membership (Supporter Club) introduction",
+            "imageAlts": [
+              "Wadiz Supporter Club introduction screen",
+              "Wadiz Supporter Club sign-up process screen"
+            ],
             "points": [
-              "Handled the frontend cloud migration work, including domain switching and dynamic URL generation."
+              "Owned the Supporter Club UI and the entire supporter side, which delivers a range of membership content and benefits within the Wadiz service.",
+              "Developed funding/store payments, the Supporter Club sign-up process, and Supporter Club event pages."
             ]
           }
         }
@@ -667,7 +610,7 @@
       },
       "ai-workflow": {
         "question": "How was the AI development workflow built?",
-        "answer": "The whole development cycle is codified as a research → prd → develop → review → verify orchestrator. Five static analyses run in parallel first, and expensive E2E verification runs only after they pass. Alongside it run meta-harness, which diagnoses and repairs the harness itself, and product-spec, which validates planning quality before implementation starts."
+        "answer": "The whole development cycle is codified as a research → prd → develop → review → verify orchestrator. Alongside it runs product-spec, which validates planning quality before implementation starts."
       },
       "performance": {
         "question": "Any web performance optimization experience?",

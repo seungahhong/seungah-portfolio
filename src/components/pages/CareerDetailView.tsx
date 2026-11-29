@@ -2,15 +2,137 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { careers, getCareerDetail } from '@/helpers';
-import { t, tList, hasTranslation } from '@/lib/i18n/t';
+import { t, tList } from '@/lib/i18n/t';
 import { careerMetaValue } from '@/lib/i18n/career-meta';
+import { careerReferences, type CareerReferenceSource } from '@/lib/i18n/career-references';
 import { localizedPath, type Locale } from '@/lib/i18n/constants';
 import { sectionPath } from '@/lib/sections';
-import { blogPostUrl } from '@/lib/blog';
 import SkillBadge from '@/components/ui/SkillBadge';
 import AnchorLink from '@/components/ui/AnchorLink';
+import ZoomableImage from '@/components/ui/ZoomableImage';
 import { buildCareerGraph } from '@/lib/seo';
 import { JsonLd } from '@/lib/seo/JsonLd';
+import type { CareerItemCategory, ICareerMeta, ICareerProjectItem } from '@/types';
+
+/** 기술내용 하위 분류의 표시 순서 — 개선 → AI */
+const ITEM_CATEGORY_ORDER: readonly CareerItemCategory[] = ['improvement', 'ai'];
+
+interface ItemGroup {
+  category?: CareerItemCategory;
+  items: ICareerProjectItem[];
+}
+
+/**
+ * 분류가 하나도 없으면 묶지 않는다(평평한 목록). 분류가 있으면 표시 순서대로 묶고,
+ * 분류를 빠뜨린 항목은 맨 뒤 묶음에 남긴다 — 조용히 사라지는 항목이 없게 하기 위해서다.
+ */
+function groupItems(items: ICareerProjectItem[]): ItemGroup[] {
+  if (!items.some((item) => item.category)) {
+    return [{ items }];
+  }
+  const groups: ItemGroup[] = ITEM_CATEGORY_ORDER.map((category) => ({
+    category,
+    items: items.filter((item) => item.category === category),
+  }));
+  const uncategorized = items.filter((item) => !item.category);
+  if (uncategorized.length > 0) {
+    groups.push({ items: uncategorized });
+  }
+  return groups.filter((group) => group.items.length > 0);
+}
+
+/** 항목·업무 공통 근거 필드 */
+interface EvidenceEntry extends CareerReferenceSource {
+  meta?: ICareerMeta[];
+}
+
+/** 근거 이미지 크기 — 업무 카드는 2열 그리드라 두 장이 한 줄에 들어가도록 줄인다 */
+const IMAGE_SIZE = {
+  item: { width: 220, height: 138 },
+  work: { width: 180, height: 113 },
+} as const;
+
+/** 근거 이미지 — 대체 텍스트는 `{entryBase}.imageAlts[index]`, 없으면 제목 */
+function EntryImages({
+  locale,
+  entryBase,
+  title,
+  images,
+  size = 'item',
+}: {
+  locale: Locale;
+  entryBase: `career.companies.${string}`;
+  title: string;
+  images?: string[];
+  size?: keyof typeof IMAGE_SIZE;
+}) {
+  if (!images || images.length === 0) return null;
+  const imageAlts = tList(locale, `${entryBase}.imageAlts`);
+
+  return (
+    <div className="flex gap-3 mb-5 flex-wrap">
+      {images.map((src, index) => (
+        <ZoomableImage
+          key={src}
+          src={src}
+          alt={imageAlts[index] ?? title}
+          width={IMAGE_SIZE[size].width}
+          height={IMAGE_SIZE[size].height}
+          openLabel={t(locale, 'career.image.open')}
+          closeLabel={t(locale, 'career.image.close')}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** 메타(Role·기술 스택)와 근거 링크 — 기술블로그 글은 화면 로케일에 맞는 번역본으로 연결한다 */
+function EntryEvidence({
+  locale,
+  entryBase,
+  entry,
+}: {
+  locale: Locale;
+  entryBase: `career.companies.${string}`;
+  entry: EvidenceEntry;
+}) {
+  const references = careerReferences(locale, entryBase, entry);
+  if (!entry.meta?.length && references.length === 0) return null;
+
+  return (
+    <dl className="mt-5 pt-4 border-t border-[var(--border)] space-y-2">
+      {entry.meta?.map((meta) => (
+        <div key={meta.labelKey} className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <dt className="font-semibold uppercase tracking-wider text-[var(--text-muted)] min-w-16">
+            {t(locale, `career.labels.${meta.labelKey}`)}
+          </dt>
+          <dd className="text-[#6e6e73] dark:text-[#a1a1a6] flex-1 min-w-0">{careerMetaValue(locale, meta)}</dd>
+        </div>
+      ))}
+      {references.length > 0 && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <dt className="font-semibold uppercase tracking-wider text-[var(--text-muted)] min-w-16">
+            {t(locale, 'career.labels.url')}
+          </dt>
+          {/* 근거가 여러 개면 한 줄에 하나씩 쌓는다 */}
+          <dd className="text-[#6e6e73] dark:text-[#a1a1a6] flex-1 min-w-0 flex flex-col items-start gap-1">
+            {references.map((reference) => (
+              <a
+                key={reference.url}
+                href={reference.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[var(--accent)] hover:underline break-all"
+              >
+                {reference.title ?? reference.url}
+              </a>
+            ))}
+          </dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
 interface CareerDetailViewProps {
   locale: Locale;
@@ -31,6 +153,7 @@ export function CareerDetailView({ locale, slug }: CareerDetailViewProps) {
   const base = `career.companies.${slug}` as const;
   const name = t(locale, `${base}.title`);
   const others = careers.filter((company) => company.slug !== slug);
+  const itemGroups = groupItems(career.items);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-8 lg:px-12 py-10">
@@ -100,7 +223,7 @@ export function CareerDetailView({ locale, slug }: CareerDetailViewProps) {
         </div>
       </header>
 
-      {/* 기술내용 */}
+      {/* 기술내용 — 분류가 있으면 개선 → AI 소제목으로 묶는다 */}
       <section aria-labelledby="tech-heading" className="mb-16">
         <h2
           id="tech-heading"
@@ -110,95 +233,60 @@ export function CareerDetailView({ locale, slug }: CareerDetailViewProps) {
           {t(locale, 'career.section.technical')}
         </h2>
 
-        <div className="space-y-6">
-          {career.items.map((item) => {
-            const itemBase = `${base}.items.${item.id}` as const;
-            const title = t(locale, `${itemBase}.title`);
-            const imageAlts = tList(locale, `${itemBase}.imageAlts`);
-            // 기술블로그 글은 화면 로케일에 맞는 번역본으로 연결한다
-            const referenceUrl = item.blogSlug ? blogPostUrl(locale, item.blogSlug) : item.link;
+        <div className="space-y-12">
+          {itemGroups.map((group) => {
+            // 소제목(h3)이 생기면 항목 제목은 한 단계 내려간다 — 제목 계층을 건너뛰지 않기 위해서다
+            const ItemHeading = group.category ? 'h4' : 'h3';
 
             return (
-              <article
-                key={item.id}
-                id={item.id}
-                className="apple-surface p-7 sm:p-8 scroll-mt-20 group"
-              >
-                <div className="flex items-start justify-between gap-3 mb-4">
-                  <h3 className="text-lg font-bold tracking-tight">{title}</h3>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-[var(--text-muted)]">{item.date}</span>
-                    <AnchorLink
-                      href={`#${item.id}`}
-                      label={`${title} ${t(locale, 'career.anchorLabel')}`}
-                    />
-                  </div>
-                </div>
+              <div key={group.category ?? 'all'}>
+                {group.category && (
+                  <h3 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-4">
+                    {t(locale, `career.section.${group.category}`)}
+                  </h3>
+                )}
 
-                {item.images && item.images.length > 0 && (
-                  <div className="flex gap-3 mb-5 flex-wrap">
-                    {item.images.map((src, index) => (
-                      <div
-                        key={src}
-                        className="rounded-xl overflow-hidden border border-[var(--border)]"
+                <div className="space-y-6">
+                  {group.items.map((item) => {
+                    const itemBase = `${base}.items.${item.id}` as const;
+                    const title = t(locale, `${itemBase}.title`);
+
+                    return (
+                      <article
+                        key={item.id}
+                        id={item.id}
+                        className="apple-surface p-7 sm:p-8 scroll-mt-20 group"
                       >
-                        <Image
-                          src={src}
-                          alt={imageAlts[index] ?? title}
-                          width={220}
-                          height={138}
-                          className="object-cover"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
+                        <div className="flex items-start justify-between gap-3 mb-4">
+                          <ItemHeading className="text-lg font-bold tracking-tight">{title}</ItemHeading>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs text-[var(--text-muted)]">{item.date}</span>
+                            <AnchorLink
+                              href={`#${item.id}`}
+                              label={`${title} ${t(locale, 'career.anchorLabel')}`}
+                            />
+                          </div>
+                        </div>
 
-                <ul className="space-y-2">
-                  {tList(locale, `${itemBase}.points`).map((point, index) => (
-                    <li
-                      key={index}
-                      className="text-sm text-[#424245] dark:text-[#a1a1a6] leading-relaxed pl-4 relative before:content-['·'] before:absolute before:left-0 before:text-[var(--text-muted)]"
-                    >
-                      {point}
-                    </li>
-                  ))}
-                </ul>
+                        <EntryImages locale={locale} entryBase={itemBase} title={title} images={item.images} />
 
-                {(item.meta?.length || referenceUrl) && (
-                  <dl className="mt-5 pt-4 border-t border-[var(--border)] space-y-2">
-                    {item.meta?.map((meta) => (
-                      <div key={meta.labelKey} className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                        <dt className="font-semibold uppercase tracking-wider text-[var(--text-muted)] min-w-16">
-                          {t(locale, `career.labels.${meta.labelKey}`)}
-                        </dt>
-                        <dd className="text-[#6e6e73] dark:text-[#a1a1a6] flex-1 min-w-0">
-                          {careerMetaValue(locale, meta)}
-                        </dd>
-                      </div>
-                    ))}
-                    {referenceUrl && (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                        <dt className="font-semibold uppercase tracking-wider text-[var(--text-muted)] min-w-16">
-                          {t(locale, 'career.labels.url')}
-                        </dt>
-                        <dd className="text-[#6e6e73] dark:text-[#a1a1a6] flex-1 min-w-0">
-                          <a
-                            href={referenceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[var(--accent)] hover:underline break-all"
-                          >
-                            {hasTranslation(locale, `${itemBase}.linkTitle`)
-                              ? t(locale, `${itemBase}.linkTitle`)
-                              : referenceUrl}
-                          </a>
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                )}
-              </article>
+                        <ul className="space-y-2">
+                          {tList(locale, `${itemBase}.points`).map((point, index) => (
+                            <li
+                              key={index}
+                              className="text-sm text-[#424245] dark:text-[#a1a1a6] leading-relaxed pl-4 relative before:content-['·'] before:absolute before:left-0 before:text-[var(--text-muted)]"
+                            >
+                              {point}
+                            </li>
+                          ))}
+                        </ul>
+
+                        <EntryEvidence locale={locale} entryBase={itemBase} entry={item} />
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>
@@ -236,6 +324,9 @@ export function CareerDetailView({ locale, slug }: CareerDetailViewProps) {
                       />
                     </div>
                   </div>
+
+                  <EntryImages locale={locale} entryBase={workBase} title={title} images={work.images} size="work" />
+
                   <ul className="space-y-1.5">
                     {tList(locale, `${workBase}.points`).map((point, index) => (
                       <li
@@ -246,6 +337,8 @@ export function CareerDetailView({ locale, slug }: CareerDetailViewProps) {
                       </li>
                     ))}
                   </ul>
+
+                  <EntryEvidence locale={locale} entryBase={workBase} entry={work} />
                 </article>
               );
             })}

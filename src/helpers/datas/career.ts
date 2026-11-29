@@ -31,56 +31,43 @@ export const careers: ICareerDetail[] = [
       'AWS(EKS)', 'Kubernetes', 'Helm', 'Docker', 'GitHub Actions(OIDC)',
       'Claude Code', 'Qdrant', 'FastAPI',
     ],
+    // 기술내용 — 개선 → AI 순으로 묶고, 각 묶음 안은 최신순(진행 중 먼저, 같으면 시작일이 늦은 순)이다.
     items: [
       {
-        id: 'fe-process',
-        date: `2021.07 ~ ${today}`,
-        images: ['/wadiz-develop-process-logo.webp'],
-        blogSlug: '2023-01-01-fe-process',
+        id: 'productivity',
+        category: 'improvement',
+        date: `2022.01 ~ ${today}`,
+        blogSlug: '2024-11-16-vite',
         meta: [
           { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'React, Scss, Redux, React-query, Storybook, Vitest, MSW, Playwright, Typescript' },
+          { labelKey: 'frontend', value: 'React, Next.js, Vite, pnpm, ESLint, Prettier, stylelint, husky, FSD, Typescript' },
         ],
       },
       {
         id: 'msw',
+        category: 'improvement',
         date: `2021.11 ~ ${today}`,
-        images: ['/wadiz-msw-logo1.webp', '/wadiz-msw-logo2.webp'],
+        images: ['/wadiz-msw-logo1.webp', '/wadiz-msw-logo2.webp', '/wadiz-develop-playwright.png'],
         blogSlug: '2022-07-25-msw',
-        meta: [
-          { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'React, Storybook, Vitest, Playwright, MSW' },
-        ],
-      },
-      {
-        id: 'productivity',
-        date: '2022.01 ~ 2025.12',
-        blogSlug: '2024-11-16-vite',
-        meta: [
-          { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'React, Vite, pnpm, FSD, Typescript' },
-        ],
-      },
-      {
-        id: 'standardization',
-        date: '2025.01 ~ 2026.07',
-        meta: [
-          { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'ESLint 9, Prettier, stylelint, husky, GitHub Actions, Claude Code' },
-        ],
-      },
-      {
-        id: 'stability',
-        date: `2022.08 ~ ${today}`,
-        images: ['/wadiz-develop-playwright.png'],
-        blogSlug: '2023-04-02-playwright',
+        links: [{ id: 'test-layering-harness', blogSlug: '2026-11-22-test-layering-harness' }],
         meta: [
           { labelKey: 'role', valueKey: 'frontend' },
           { labelKey: 'frontend', value: 'Vitest, Playwright, Cypress, Storybook, MSW, Sentry, Typescript' },
         ],
       },
       {
+        id: 'fullstack-devops',
+        category: 'improvement',
+        date: '2024.01 ~ 2026.08',
+        meta: [
+          { labelKey: 'role', valueKey: 'fullstack' },
+          { labelKey: 'backend', value: 'Java, Spring Boot, Spring Cloud, MyBatis, MySQL' },
+          { labelKey: 'devops', value: 'AWS EKS, Kubernetes, Helm, Docker, GitHub Actions(OIDC)' },
+        ],
+      },
+      {
         id: 'performance',
+        category: 'improvement',
         date: '2022.08 ~ 2025.06',
         blogSlug: '2025-02-09-git-to-mp4-convert',
         meta: [
@@ -89,54 +76,33 @@ export const careers: ICareerDetail[] = [
         ],
       },
       {
+        id: 'ai-code-rag',
+        category: 'ai',
+        date: `2026.03 ~ ${today}`,
+        meta: [
+          { labelKey: 'role', valueKey: 'frontendAiWorkflow' },
+          { labelKey: 'frontend', value: 'Claude Code, MCP, FastMCP, Qdrant, FastAPI, Docker Compose, Figma' },
+        ],
+      },
+      {
         id: 'ai-workflow',
-        date: '2025.06 ~ 2026.07',
+        category: 'ai',
+        date: `2025.05 ~ ${today}`,
         blogSlug: '2026-06-04-fe-harness',
         meta: [
           { labelKey: 'role', valueKey: 'frontendAiWorkflow' },
-          { labelKey: 'frontend', value: 'Claude Code, MCP, FastMCP, Qdrant, FastAPI, Docker Compose' },
+          { labelKey: 'frontend', value: 'Claude Code, Claude Code Action, MCP, Skills, Hooks' },
         ],
       },
-      {
-        id: 'legacy-monolith',
-        date: '2020.12 ~ 2026.07',
-        meta: [
-          { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'JSP, Spring MVC, React, Typescript, JSON-LD' },
-        ],
-      },
-      {
-        id: 'fullstack-devops',
-        date: '2024.01 ~ 2026.07',
-        meta: [
-          { labelKey: 'role', valueKey: 'fullstack' },
-          { labelKey: 'backend', value: 'Java, Spring Boot, Spring Cloud, MyBatis, MySQL' },
-          { labelKey: 'devops', value: 'AWS EKS, Kubernetes, Helm, Docker, GitHub Actions(OIDC)' },
-        ],
-      },
-      {
-        id: 'store-detail',
-        date: '2021.05 ~ 2021.08',
-        images: ['/wadiz-store-detail-log1.webp', '/wadiz-store-detail-log2.png'],
-        link: 'https://www.wadiz.kr/web/wboard/newsBoardDetail/7812',
-        meta: [
-          { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'React, Scss, Redux, Redux Toolkit, React-query, Storybook, Jest, MSW' },
-        ],
-      },
-      {
-        id: 'supporter-club',
-        date: '2022.02 ~ 2022.05',
-        images: ['/wadiz-supporterclub-log1.png', '/wadiz-supporterclub-log2.webp'],
-        link: 'https://m.blog.naver.com/m0i0n0e/222580572002',
-        meta: [
-          { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'React, Scss, React-query, React-hook-form, Storybook, Jest, MSW' },
-        ],
-      },
+    ],
+    // 업무내용 — 작업 범위가 큰 순으로 6건을 골라 최신순으로 둔다.
+    works: [
+      { id: 'work-pricing', period: '2025.10 ~ 2026.11' },
+      { id: 'work-global', period: '2025.01 ~ 2026.09' },
+      { id: 'work-commerce-ops', period: '2023.01 ~ 2024.11' },
       {
         id: 'reward-option',
-        date: '2022.07 ~ 2023.06',
+        period: '2022.07 ~ 2023.06',
         images: ['/wadiz-option-change-log1.png', '/wadiz-option-change-log2.png'],
         link: 'https://www.wadiz.kr/web/wboard/newsBoardDetail/8253',
         meta: [
@@ -144,24 +110,17 @@ export const careers: ICareerDetail[] = [
           { labelKey: 'frontend', value: 'React, Scss, React-query, Storybook, Jest, Playwright, MSW' },
         ],
       },
+      { id: 'work-preorder', period: '2021.10 ~ 2023.03' },
       {
-        id: 'maker-studio',
-        date: `2020.12 ~ ${today}`,
-        images: ['/wadiz-operation-log1.webp', '/wadiz-operation-log2.webp'],
-        link: 'https://www.wadiz.kr/web/wboard/newsBoardDetail/6918',
+        id: 'supporter-club',
+        period: '2022.02 ~ 2022.05',
+        images: ['/wadiz-supporterclub-log1.png', '/wadiz-supporterclub-log2.webp'],
+        link: 'https://m.blog.naver.com/m0i0n0e/222580572002',
         meta: [
           { labelKey: 'role', valueKey: 'frontend' },
-          { labelKey: 'frontend', value: 'React, Scss, React-query, Redux(Redux Toolkit), React-hook-form, Storybook, Vitest, Playwright, MSW, Typescript' },
+          { labelKey: 'frontend', value: 'React, Scss, React-query, React-hook-form, Storybook, Jest, MSW' },
         ],
       },
-    ],
-    works: [
-      { id: 'work-global', period: '2025 ~' },
-      { id: 'work-pricing', period: '2025' },
-      { id: 'work-commerce-ops', period: '2023 ~ 2024' },
-      { id: 'work-story', period: '2025' },
-      { id: 'work-preorder', period: '2021 ~ 2022' },
-      { id: 'work-cloud', period: '2026' },
     ],
   },
   {

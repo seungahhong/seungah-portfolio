@@ -139,12 +139,38 @@ for (const slug of slugs) {
     requireKey(`career.companies.${slug}.${field}`, `career.ts의 회사 '${slug}'에 대한 문구가 필요합니다.`);
   }
 }
-// career 항목 id — 각 회사 블록 안에서만 찾아 회사에 귀속시킨다
+// career 항목·업무 id — 각 회사 블록 안에서만 찾아 회사에 귀속시킨다.
+// `works: [` 앞은 기술내용(items), 뒤는 업무내용(works)이다. 둘은 i18n 경로가 달라서
+// 섞어 세면 업무 id에 items.{id}를 요구하는 오탐이 난다. id는 한 줄짜리(`{ id: '…' }`)와
+// 여러 줄짜리(`id: '…',`) 둘 다 쓰이므로 줄 머리가 아니라 `id: '` 자체를 찾는다.
+const ID_LITERAL = /\bid: '([^']+)'/g;
+// 항목 안의 `links: [{ id, blogSlug }]`(추가 근거 글)의 id는 항목 id가 아니다. 그대로 세면
+// 링크 id에 items.{id}.title을 요구하는 오탐이 나므로, 블록을 통째로 먼저 소비해 직전 항목에
+// 귀속시키고 `{items|works}.{id}.links.{linkId}` 제목을 요구한다.
+// 전제: 한 항목 안에서 `id`가 `links`보다 먼저 온다(types/career.ts에 적어 두었다).
+const ENTRY_TOKEN = /\blinks: \[([\s\S]*?)\]|\bid: '([^']+)'/g;
 const blocks = careerSrc.split(/^\s*slug: '/m).slice(1);
 blocks.forEach((block, i) => {
   const slug = slugs[i];
-  for (const id of literals(block, /^\s*id: '([^']+)'/gm)) {
-    requireKey(`career.companies.${slug}.items.${id}.title`, `career.ts의 '${slug}' 항목 '${id}'에 대한 제목이 필요합니다.`);
+  const worksAt = block.search(/^\s*works: \[/m);
+  const itemsPart = worksAt === -1 ? block : block.slice(0, worksAt);
+  const worksPart = worksAt === -1 ? '' : block.slice(worksAt);
+  for (const [part, kind, label] of [[itemsPart, 'items', '항목'], [worksPart, 'works', '업무']]) {
+    let owner;
+    for (const token of part.matchAll(ENTRY_TOKEN)) {
+      if (token[2] !== undefined) {
+        owner = token[2];
+        requireKey(`career.companies.${slug}.${kind}.${owner}.title`, `career.ts의 '${slug}' ${label} '${owner}'에 대한 제목이 필요합니다.`);
+        continue;
+      }
+      for (const linkId of literals(token[1], ID_LITERAL)) {
+        if (owner === undefined) {
+          push('src/helpers/datas/career.ts', 'i18n/guard-blind', `'${slug}'의 추가 근거 글 '${linkId}'가 어느 ${label}에 속하는지 알 수 없습니다.`, `links를 해당 ${label}의 id 뒤로 옮기세요 — 귀속을 못 하면 제목 키 검사가 무증상으로 빠집니다.`);
+          continue;
+        }
+        requireKey(`career.companies.${slug}.${kind}.${owner}.links.${linkId}`, `career.ts의 '${slug}' ${label} '${owner}'의 추가 근거 글 '${linkId}'에 대한 제목이 필요합니다.`);
+      }
+    }
   }
 });
 

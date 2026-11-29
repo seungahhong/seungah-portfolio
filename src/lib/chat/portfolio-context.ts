@@ -3,8 +3,9 @@ import { blogStats, experienceYears, profileData } from '../../helpers/datas/pro
 import { personalProjects, presentations } from '../../helpers/datas/projects';
 import { studyGroups } from '../../helpers/datas/studies';
 import { faqIds, faqParams } from '../../helpers/datas/faq';
-import { t, tList, hasTranslation } from '../i18n/t';
+import { t, tList } from '../i18n/t';
 import { careerMetaValue } from '../i18n/career-meta';
+import { careerReferences, type CareerReferenceSource } from '../i18n/career-references';
 import { blogHomeUrl, blogPostUrl } from '../blog';
 import { localizedPath, type Locale } from '../i18n/constants';
 import { selectDetails, toTerms, type DetailCandidate } from './context-selector';
@@ -35,6 +36,23 @@ const DETAIL_TOKEN_BUDGET = 1800;
  */
 const CHARS_PER_TOKEN: Record<Locale, number> = { ko: 2.0, en: 3.4 };
 
+/** 항목·업무 공통 꼬리 — 메타 줄과 근거 링크 줄(없으면 빈 문자열) */
+function renderEvidence(
+  lc: Locale,
+  entryBase: `career.companies.${string}`,
+  entry: CareerReferenceSource & { meta?: (typeof careers)[number]['items'][number]['meta'] }
+): string {
+  const meta = (entry.meta ?? [])
+    .map((m) => `  - ${t(lc, `career.labels.${m.labelKey}`)}: ${careerMetaValue(lc, m)}`)
+    .join('\n');
+
+  const links = careerReferences(lc, entryBase, entry)
+    .map((reference) => `\n  - ${t(lc, 'career.labels.url')}: [${reference.title ?? reference.url}](${reference.url})`)
+    .join('');
+
+  return `${meta ? `\n${meta}` : ''}${links}`;
+}
+
 /** 경력 항목 하나의 상세 본문 — 불릿·메타·근거 링크까지 */
 function renderCareerItem(
   lc: Locale,
@@ -47,24 +65,13 @@ function renderCareerItem(
     .map((point) => `  - ${point}`)
     .join('\n');
 
-  const meta = (item.meta ?? [])
-    .map((entry) => `  - ${t(lc, `career.labels.${entry.labelKey}`)}: ${careerMetaValue(lc, entry)}`)
-    .join('\n');
-
-  const reference = item.blogSlug ? blogPostUrl(lc, item.blogSlug) : item.link;
-  const link = reference
-    ? `\n  - ${t(lc, 'career.labels.url')}: [${
-        hasTranslation(lc, `${itemBase}.linkTitle`) ? t(lc, `${itemBase}.linkTitle`) : reference
-      }](${reference})`
-    : '';
-
   const heading = `### ${t(lc, `career.companies.${company.slug}.title`)} — ${t(lc, `${itemBase}.title`)} (${item.date})`;
   const anchor = `  - anchor: ${localizedPath(lc, `/career/${company.slug}`)}#${item.id}`;
 
-  return `${heading}\n${anchor}\n${points}${meta ? `\n${meta}` : ''}${link}`;
+  return `${heading}\n${anchor}\n${points}${renderEvidence(lc, itemBase, item)}`;
 }
 
-/** 담당 업무 하나의 상세 본문 */
+/** 담당 업무 하나의 상세 본문 — 불릿·메타·근거 링크까지 */
 function renderCareerWork(
   lc: Locale,
   company: (typeof careers)[number],
@@ -79,7 +86,7 @@ function renderCareerWork(
   const heading = `### ${t(lc, `career.companies.${company.slug}.title`)} — ${t(lc, `${workBase}.title`)}${work.period ? ` (${work.period})` : ''}`;
   const anchor = `  - anchor: ${localizedPath(lc, `/career/${company.slug}`)}#${work.id}`;
 
-  return `${heading}\n${anchor}\n${points}`;
+  return `${heading}\n${anchor}\n${points}${renderEvidence(lc, workBase, work)}`;
 }
 
 /** 학습 아카이브 한 주제군의 링크 목록 */
@@ -132,7 +139,12 @@ function buildDetailCandidates(lc: Locale): DetailCandidate[] {
         id: `career:${company.slug}:${work.id}`,
         terms: [
           ...companyTerms,
-          ...toTerms(work.id, t('ko', `${workBase}.title`), t('en', `${workBase}.title`)),
+          ...toTerms(
+            work.id,
+            t('ko', `${workBase}.title`),
+            t('en', `${workBase}.title`),
+            ...(work.meta ?? []).map((entry) => careerMetaValue(lc, entry))
+          ),
         ],
         text: renderCareerWork(lc, company, work),
       });

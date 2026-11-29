@@ -9,7 +9,8 @@ import {
   profileData,
   studyGroups,
 } from '@/helpers';
-import { t, tList, hasTranslation } from '@/lib/i18n/t';
+import { t, tList } from '@/lib/i18n/t';
+import { careerReferences } from '@/lib/i18n/career-references';
 import { blogHomeUrl, blogPostUrl } from '@/lib/blog';
 import { localizedUrl } from './config';
 
@@ -71,12 +72,8 @@ export function buildLlmsTxt(): string {
       for (const point of tList('en', `${itemBase}.points`)) {
         lines.push(`  - ${point}`);
       }
-      const reference = item.blogSlug ? blogPostUrl('en', item.blogSlug) : item.link;
-      if (reference) {
-        const title = hasTranslation('en', `${itemBase}.linkTitle`)
-          ? t('en', `${itemBase}.linkTitle`)
-          : 'reference';
-        lines.push(`  - ${title}: ${reference}`);
+      for (const reference of careerReferences('en', itemBase, item)) {
+        lines.push(`  - ${reference.title ?? 'reference'}: ${reference.url}`);
       }
     }
 

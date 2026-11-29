@@ -79,6 +79,6 @@ describe('tList · hasTranslation', () => {
     expect(hasTranslation('en', 'about.descriptions')).toBe(true);
     // 선택 항목 분기의 실제 사례: linkTitle이 있는 항목과 없는 항목
     expect(hasTranslation('ko', 'career.companies.wadiz.items.msw.linkTitle')).toBe(true);
-    expect(hasTranslation('ko', 'career.companies.wadiz.items.standardization.linkTitle')).toBe(false);
+    expect(hasTranslation('ko', 'career.companies.wadiz.items.fullstack-devops.linkTitle')).toBe(false);
   });
 });

@@ -34,6 +34,7 @@ describe('/llms.txt 본문', () => {
       }
       for (const item of company.items) {
         if (item.blogSlug) expect(text).toContain(blogPostUrl('en', item.blogSlug));
+        for (const link of item.links ?? []) expect(text, link.id).toContain(blogPostUrl('en', link.blogSlug));
       }
     }
     // 영어 요약 파일이 한국어 글로 보내면 안 된다(블로그 홈 안내 한 줄만 ko 주소를 쓴다)

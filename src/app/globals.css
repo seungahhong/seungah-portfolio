@@ -162,6 +162,14 @@ html {
   }
 }
 
+/*
+ * 이미지 확대 창(ZoomableImage)이 열려 있는 동안 배경 스크롤을 막는다.
+ * 모달 dialog는 배경 클릭만 막고 스크롤은 막지 않아, 모바일에서 확대 창 뒤 페이지가 따라 움직인다.
+ */
+html:has(.image-lightbox[open]) {
+  overflow: hidden;
+}
+
 /* 헤더 섹션 목차처럼 좁은 화면에서 가로 스크롤되는 영역용 */
 .no-scrollbar {
   scrollbar-width: none;

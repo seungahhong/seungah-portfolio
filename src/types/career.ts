@@ -26,25 +26,54 @@ export type ICareerMeta =
   | { labelKey: CareerMetaLabelKey; value: string; valueKey?: never }
   | { labelKey: CareerMetaLabelKey; valueKey: string; value?: never };
 
-/** 기술내용 / 대표 프로젝트 단위 상세 항목 */
+/**
+ * 기술내용 하위 분류 — 소제목은 i18n `career.section.{category}`에서 읽는다.
+ * 표시 순서(개선 → AI)는 `CareerDetailView`가 정한다. 분류가 없는 회사는 묶지 않고 평평하게 그린다.
+ */
+export type CareerItemCategory = 'improvement' | 'ai';
+
+/**
+ * 추가 근거 글 — 대표 근거(`blogSlug` / `link`) 뒤에 더 붙이는 기술블로그 글.
+ * 제목은 i18n `{items|works}.{id}.links.{link.id}`에서 읽고, URL은 slug + 로케일로 조립한다.
+ */
+export interface ICareerArticleLink {
+  id: string;
+  blogSlug: string;
+}
+
+/** 기술내용 단위 상세 항목 */
 export interface ICareerProjectItem {
   /** 해시 앵커 id이자 i18n 키 — `/career/wadiz#msw`, `career.companies.wadiz.items.msw` */
   id: string;
   date: string;
+  /** 기술내용 하위 분류. 한 회사 안에서는 전부 붙이거나 전부 생략한다 */
+  category?: CareerItemCategory;
   /** 이미지 경로. 대체 텍스트는 i18n `items.{id}.imageAlts[index]`에서 읽는다 */
   images?: string[];
   /** 기술블로그 글 근거 — slug만 저장하고 로케일에 맞는 URL을 런타임에 만든다 */
   blogSlug?: string;
   /** 그 외 외부 근거 링크(절대 URL). 표시 텍스트는 i18n `items.{id}.linkTitle`에서 읽는다 */
   link?: string;
+  /** 추가 근거 글. `id` 뒤에 둔다 — i18n-guard가 직전 `id`의 항목에 귀속시켜 제목 키를 검사한다 */
+  links?: ICareerArticleLink[];
   meta?: ICareerMeta[];
 }
 
-/** 업무내용 그룹 — 제목·불릿은 i18n `works.{id}`에서 읽는다 */
+/**
+ * 업무내용 그룹 — 제목·불릿은 i18n `works.{id}`에서 읽는다.
+ * 근거(이미지·링크·메타)는 선택이며 규칙은 `ICareerProjectItem`과 같다
+ * (대체 텍스트 `works.{id}.imageAlts[index]`, 링크 표시 텍스트 `works.{id}.linkTitle`,
+ * 추가 근거 글 제목 `works.{id}.links.{link.id}`).
+ */
 export interface ICareerWorkGroup {
   /** 해시 앵커 id이자 i18n 키 */
   id: string;
   period?: string;
+  images?: string[];
+  blogSlug?: string;
+  link?: string;
+  links?: ICareerArticleLink[];
+  meta?: ICareerMeta[];
 }
 
 /** 회사 단위 데이터 */
@@ -62,7 +91,7 @@ export interface ICareerDetail {
   logo: string;
   /** 이력서 "기술 ·" 라인 */
   techStack: string[];
-  /** 기술내용 / 대표 프로젝트 */
+  /** 기술내용 */
   items: ICareerProjectItem[];
   /** 업무내용 */
   works?: ICareerWorkGroup[];

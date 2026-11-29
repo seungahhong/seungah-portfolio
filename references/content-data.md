@@ -39,6 +39,8 @@
 
 **경력 항목(`items[]`) 추가**: `id`는 URL 해시가 된다(`/career/wadiz#msw`). 바꾸면 외부 링크가 깨진다.
 `imageAlts` 배열 길이는 `images` 길이와 맞춘다. 블로그 근거는 `blogSlug`, 그 외는 `link`.
+근거 글이 둘 이상이면 대표 글은 그대로 두고 나머지를 `links: [{ id, blogSlug }]`에 넣는다(`id` 뒤에 둔다).
+제목은 두 JSON의 `items.{id}.links.{link.id}`이고, 화면·챗 프롬프트·`/llms.txt`는 `careerReferences()` 하나로 목록을 읽는다.
 
 `meta[]`의 값은 둘 중 하나만 쓴다 — 기술명처럼 언어와 무관하면 `value`, 직무명처럼 번역이 필요하면
 `valueKey`(두 JSON의 `career.roles.{key}`)다. 직무명을 `value`에 적으면 한/영 중 한쪽이 반대말로 노출된다.
