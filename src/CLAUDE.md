@@ -76,6 +76,8 @@ app/**  →  components/**, hooks/**  →  lib/**  →  helpers/datas/**  →  t
 
 **FAQ 추가** — `faq.ts`의 `faqIds`에 id → 두 JSON의 `faq.items.{id}`.
 수치는 문자열에 직접 쓰지 말고 `{years}` 같은 자리표시자로 두고 `faqParams()`에 넣는다.
+경력 페이지 링크는 경로를 적지 말고 `{wadizUrl}`처럼 `{slug}Url`을 쓴다 — `lib/seo/config.ts`의
+`faqAnswerParams(locale)`가 로케일별 절대 URL로 채운다(경로를 적으면 영어 답변이 한국어 페이지를 가리킨다).
 하드코딩하면 화면과 FAQPage JSON-LD가 어긋난다.
 
 **학습 아카이브 추가** — `studies.ts`에 `{ id, blogSlug }` → 두 JSON의 `study.groups.{groupId}.links.{id}`.

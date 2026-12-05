@@ -37,3 +37,15 @@ export function isSectionId(value: string | null | undefined): value is SectionI
 export function sectionPath(locale: Locale, id: SectionId): string {
   return `${localizedPath(locale, '/')}?tab=${id}`;
 }
+
+/**
+ * 홈 상단 탭(포트폴리오 / AI 챗)의 주소. `/`·`/en`, `/?tab=chat`·`/en?tab=chat`.
+ *
+ * 탭은 `<a href>`로 렌더링한다 — `<button>`은 크롤러(Googlebot)가 따라갈 링크가 아니라서
+ * 챗 탭으로 가는 경로가 검색엔진 그래프에서 사라진다. 포트폴리오 탭은 기본값이라 쿼리가 없다(ADR 0003).
+ * `?tab=chat`은 홈과 같은 문서이므로 canonical(`/`·`/en`)이 중복 색인을 막는다.
+ */
+export function tabPath(locale: Locale, tab: 'portfolio' | 'chat'): string {
+  const home = localizedPath(locale, '/');
+  return tab === 'chat' ? `${home}?tab=chat` : home;
+}

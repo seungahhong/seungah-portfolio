@@ -4,7 +4,6 @@ import { t } from '@/lib/i18n/t';
 import type { Locale } from '@/lib/i18n/constants';
 import {
   KEYWORDS,
-  OG_IMAGE,
   OG_LOCALES,
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -13,11 +12,14 @@ import {
   SITE_VERIFICATION,
   alternatesFor,
   localizedUrl,
+  ogImage,
 } from './config';
+
+const otherLocale = (locale: Locale): Locale => (locale === 'ko' ? 'en' : 'ko');
 
 /** 로케일별 루트 메타데이터 — hreflang으로 두 언어 버전을 서로 연결한다 */
 export function buildRootMetadata(locale: Locale): Metadata {
-  const other: Locale = locale === 'ko' ? 'en' : 'ko';
+  const image = ogImage(locale);
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -40,14 +42,14 @@ export function buildRootMetadata(locale: Locale): Metadata {
       title: SITE_TITLE[locale],
       description: SITE_DESCRIPTION[locale],
       locale: OG_LOCALES[locale],
-      alternateLocale: [OG_LOCALES[other]],
-      images: [OG_IMAGE],
+      alternateLocale: [OG_LOCALES[otherLocale(locale)]],
+      images: [image],
     },
     twitter: {
       card: 'summary_large_image',
       title: SITE_TITLE[locale],
       description: SITE_DESCRIPTION[locale],
-      images: [OG_IMAGE.url],
+      images: [{ url: image.url, alt: image.alt }],
     },
     robots: {
       index: true,
@@ -95,26 +97,29 @@ export function buildCareerMetadata(locale: Locale, slug: string): Metadata {
   const summary = t(locale, `${base}.summary`);
   const title = `${name} — ${career.period}`;
   const path = `/career/${slug}`;
+  const image = ogImage(locale);
 
   return {
     title,
     description: summary,
-    keywords: [name, career.legalName, ...career.techStack.slice(0, 10)],
+    // 영어에서는 표시명과 법인명이 같다(`Wadiz,Wadiz`) — 중복 키워드를 내보내지 않는다
+    keywords: Array.from(new Set([name, career.legalName, ...career.techStack.slice(0, 10)])),
     alternates: alternatesFor(locale, path),
     openGraph: {
       type: 'article',
       url: localizedUrl(locale, path),
       siteName: SITE_NAME[locale],
       locale: OG_LOCALES[locale],
+      alternateLocale: [OG_LOCALES[otherLocale(locale)]],
       title,
       description: summary,
-      images: [OG_IMAGE],
+      images: [image],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: summary,
-      images: [OG_IMAGE.url],
+      images: [{ url: image.url, alt: image.alt }],
     },
   };
 }

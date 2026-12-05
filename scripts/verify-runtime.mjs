@@ -8,6 +8,7 @@
  *
  * V1 본문 공백 · V2 로케일 · V3 키/자리표시자 누수 · V4 앵커 · V5 canonical/hreflang
  * V6 메타 라우트 · V7 404 · V8 축소 계약(키 0) · V9 검증 계약(더미 키)
+ * V10 크롤 가능한 내비게이션(탭이 a[href]인가)
  */
 import { serve, urlsFromSitemap, stripTags, ldJsonBlocks } from './_serve.mjs';
 import { readFileSync } from 'node:fs';
@@ -133,6 +134,13 @@ async function main() {
             fail(p, 'V5/no-hreflang', `hreflang="${want}"가 없습니다.`, '두 언어 버전이 서로를 가리켜야 언어 신호가 성립합니다.');
           }
         }
+      } else {
+        // noindex 폼 페이지는 canonical·hreflang을 갖지 않아야 한다. 메타데이터는 상속되므로
+        // 레이아웃이 아무것도 적지 않으면 루트의 canonical(`/`)이 그대로 나간다 — 실제로 그랬다.
+        // 레이아웃 객체만 보는 단위 테스트로는 상속 결과를 볼 수 없어 산출물에서 확인한다.
+        if (/<link[^>]+rel="(?:canonical|alternate)"[^>]+hreflang=|<link[^>]+rel="canonical"/i.test(html)) {
+          fail(p, 'V5/noindex-with-canonical', 'noindex 페이지에 canonical/hreflang이 상속돼 나갑니다 — 신호가 모순됩니다.', '레이아웃 metadata에 `alternates: {}`로 상속을 끊으세요.');
+        }
       }
     }
 
@@ -176,6 +184,34 @@ async function main() {
     const notFound = await fetch(`${base}/career/__does-not-exist__`);
     if (notFound.status !== 404) {
       fail('/career/__does-not-exist__', 'V7/no-404', `404가 아니라 ${notFound.status}입니다.`, '오라클 sanity 체크 — 존재하지 않는 경로는 404여야 합니다.');
+    }
+    // 어떤 라우트에도 매칭되지 않는 주소 — 루트 레이아웃이 둘이라 global-not-found가 그린다.
+    check();
+    const unmatched = await fetch(`${base}/__verify-unmatched__`);
+    const unmatchedHtml = await unmatched.text();
+    if (unmatched.status !== 404) {
+      fail('/__verify-unmatched__', 'V7/no-404', `404가 아니라 ${unmatched.status}입니다.`, '매칭 실패 URL은 404여야 합니다.');
+    } else if (!/<html[^>]+lang="/.test(unmatchedHtml)) {
+      fail('/__verify-unmatched__', 'V7/404-no-lang', '전역 404에 <html lang>이 없습니다.', 'src/app/global-not-found.tsx와 next.config.ts의 experimental.globalNotFound를 확인하세요.');
+    } else if (/https?:\/\/localhost/.test(unmatchedHtml.slice(0, unmatchedHtml.indexOf('</head>')))) {
+      fail('/__verify-unmatched__', 'V7/404-localhost', '전역 404의 메타가 localhost를 가리킵니다 — metadataBase가 빠졌습니다.', 'global-not-found.tsx metadata에 metadataBase를 두세요.');
+    }
+
+    // ── V10 크롤 가능한 내비게이션 ────────────────────────────────────────
+    // Googlebot은 href가 있는 <a>만 링크로 따라간다. 홈 상단 탭이 <button>이면 챗 진입점이
+    // 정적 HTML의 링크 그래프에서 사라진다. 클라이언트 렌더가 아니라 프리렌더 HTML에서 확인한다.
+    for (const home of ['/', '/en']) {
+      check();
+      const homeHtml = await (await fetch(base + home)).text();
+      const tabs = [...homeHtml.matchAll(/<(a|button)\b[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+      const chatHref = home === '/' ? '/?tab=chat' : '/en?tab=chat';
+      if (tabs.length === 0) {
+        fail(home, 'V10/no-tabs', '프리렌더 HTML에 role="tab" 요소가 없습니다.', 'TabNavigation이 SSR로 렌더되는지 확인하세요.');
+      } else if (tabs.some((tag) => !tag.startsWith('<a') || !/\shref="/.test(tag))) {
+        fail(home, 'V10/tab-not-link', '탭 중에 href 없는 요소(<button> 등)가 있습니다 — 크롤러가 따라가지 못합니다.', '탭은 <a role="tab" href={tabPath(...)}>로 렌더하세요.');
+      } else if (!tabs.some((tag) => tag.includes(`href="${chatHref}"`))) {
+        fail(home, 'V10/tab-href', `챗 탭 링크가 ${chatHref}를 가리키지 않습니다.`, 'lib/sections.ts의 tabPath를 확인하세요.');
+      }
     }
 
     // ── V8 축소 계약 (자격증명 0) ─────────────────────────────────────────

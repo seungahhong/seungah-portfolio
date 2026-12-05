@@ -103,6 +103,17 @@ describe('JSON-LD — 홈 그래프', () => {
     }
   });
 
+  it('[AC-12.11] FAQ 답변의 경력 링크는 그 로케일의 절대 URL이다 — 영어 답변이 한국어 페이지를 가리키지 않는다', { tags: ['regression'] }, () => {
+    for (const locale of LOCALES) {
+      const faq = nodeOfType(graphOf(buildHomeGraph(locale)), 'FAQPage');
+      const answers = (faq.mainEntity as { acceptedAnswer: { text: string } }[]).map((q) => q.acceptedAnswer.text).join('\n');
+      const wadizUrl = locale === 'en' ? `${SITE_URL}/en/career/wadiz` : `${SITE_URL}/career/wadiz`;
+
+      expect(answers).toContain(wadizUrl);
+      expect(answers).not.toMatch(/(^|\s)\/career\//);
+    }
+  });
+
   it('[AC-12.5] ItemList는 프로젝트+발표 수를 numberOfItems로, 이름은 i18n 제목으로 싣는다', { tags: ['regression'] }, () => {
     const keys = [...personalProjects.map((p) => p.key), ...presentations.map((p) => p.key)];
 
@@ -121,14 +132,10 @@ describe('JSON-LD — 홈 그래프', () => {
   });
 
   /**
-   * ⚠️ 결함 의심 #1 — 데이터 한 곳 → 출력 네 곳 불일치.
-   * 화면(ProjectSection)과 llms.txt는 블로그 프로젝트를 로케일 블로그 홈으로, harness 발표를 로케일 블로그 글로
-   * 연결하지만, ItemList는 `project.url` / `presentation.url`만 읽어 두 항목의 url이 비어 있다(schema.ts buildWorkListSchema).
-   *
-   * KNOWN DEFECT — `it.fails`: 기대(인수조건)는 그대로 두고 "현재 실패함"을 기록한다. 버그를 초록으로 굳히는 것이 아니다.
-   * schema.ts가 고쳐지면 이 테스트가 빨갛게 바뀌어 알려 준다 → 그때 `.fails`를 지운다.
+   * 데이터 한 곳 → 출력 네 곳 정합성. 과거 ItemList만 `project.url`/`presentation.url`을 직접 읽어
+   * 블로그 프로젝트와 harness 발표의 url이 비어 나갔다. 지금은 화면과 같은 `projectVisitUrl`·`presentationUrl`을 쓴다.
    */
-  it.fails('[AC-12.6] ItemList의 모든 항목은 화면과 같은 방문 URL을 가진다', { tags: ['regression'] }, () => {
+  it('[AC-12.6] ItemList의 모든 항목은 화면과 같은 방문 URL을 가진다', { tags: ['regression'] }, () => {
     for (const locale of LOCALES) {
       const items = (nodeOfType(graphOf(buildHomeGraph(locale)), 'ItemList').itemListElement as ListItem[]).map(
         (entry) => entry.item

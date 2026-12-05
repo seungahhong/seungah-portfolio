@@ -36,6 +36,10 @@ Apple 스타일 — 뉴트럴 팔레트, 큰 라운드, 얕은 그림자, 넉넉
 
 - 탭은 WAI-ARIA Tabs 패턴 — `role="tablist"/"tab"/"tabpanel"`, roving tabindex(활성 0 / 비활성 -1),
   화살표·Home·End 키 이동. 탭 순서를 바꾸면 `TABS` 배열만 고치면 된다.
+- **페이지·상태 이동 요소는 `<button>`이 아니라 `<a href>`로 만든다.** 크롤러(Googlebot)는 `href`가 있는
+  `<a>`만 링크로 따라간다. 홈 탭도 `<a role="tab" href={tabPath(...)}>`이고(WAI-ARIA 허용), 클릭은 가로채
+  상태만 바꾸되 수정자 키 클릭(새 탭)은 브라우저에 맡긴다 — 섹션 목차(`SectionNav`)와 같은 방식이다.
+  `<button>`은 테마 토글·이미지 확대·폼 제출처럼 주소가 없는 *동작*에만 쓴다. `verify:runtime` V10이 탭을 검사한다.
 - `<summary>` 안에 링크를 넣지 않는다. summary의 접근성 이름이 내용에서 계산되므로 링크 텍스트가
   질문에 섞여 중복으로 읽힌다. FAQ의 딥링크 앵커는 `<details>` 바깥에 절대 위치로 둔다.
 - `AnchorLink`는 평소 `opacity-0`이지만 `focus:opacity-100`으로 키보드 포커스 시 드러난다.

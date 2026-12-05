@@ -3,6 +3,11 @@
     "title": "Seungah Hong Portfolio",
     "description": "A developer who grew from frontend into full-stack and AI workflow engineering — Seungah Hong."
   },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This page may have moved or no longer exists.",
+    "home": "Go to the English home"
+  },
   "nav": {
     "home": "Home",
     "about": "About",
@@ -33,6 +38,7 @@
     "role": "Frontend Developer",
     "headline": "A developer who grew from frontend into full-stack and AI workflow engineering — leading legacy modernization, global expansion, and cloud migration for a commerce platform.",
     "location": "Seoul, South Korea",
+    "country": "South Korea",
     "photoAlt": "profile photo"
   },
   "about": {
@@ -436,7 +442,7 @@
     "items": {
       "portfolio": {
         "title": "Personal Portfolio",
-        "description": "A hybrid two-tab architecture that switches between an SSR portfolio and a client-side AI chat. Built on Next.js 16 App Router, React 19, TypeScript 5, and Tailwind CSS 4, with a Groq (Llama 3.3 70B) streaming chatbot, keyword-detected data cards, ko/en localization, dark mode, and WAI-ARIA tabs."
+        "description": "A hybrid two-tab architecture that switches between an SSR portfolio and a client-side AI chat. Built on Next.js 16 App Router, React 19, TypeScript 5, and Tailwind CSS 4, with a Groq (GPT-OSS 120B) streaming chatbot, keyword-detected data cards, ko/en localization, dark mode, and WAI-ARIA tabs."
       },
       "blog": {
         "title": "Tech Blog",
@@ -605,7 +611,7 @@
       },
       "wadiz": {
         "question": "What was the role at Wadiz?",
-        "answer": "Ownership covered the entire maker service surface — funding, store, and maker studio. New builds included the store detail page and the global maker studio; the legacy JSP monolith ran for 5 years and 8 months while being incrementally migrated to React; and the IDC environment moved to AWS EKS. Details are at /career/wadiz."
+        "answer": "Ownership covered the entire maker service surface — funding, store, and maker studio. New builds included the store detail page and the global maker studio; the legacy JSP monolith ran for 5 years and 8 months while being incrementally migrated to React; and the IDC environment moved to AWS EKS. Details are at {wadizUrl}."
       },
       "test": {
         "question": "How was test automation built?",

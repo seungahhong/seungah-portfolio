@@ -3,7 +3,6 @@ import {
   careers,
   experienceYears,
   faqIds,
-  faqParams,
   personalProjects,
   presentations,
   profileData,
@@ -11,8 +10,8 @@ import {
 } from '@/helpers';
 import { t, tList } from '@/lib/i18n/t';
 import { careerReferences } from '@/lib/i18n/career-references';
-import { blogHomeUrl, blogPostUrl } from '@/lib/blog';
-import { localizedUrl } from './config';
+import { blogHomeUrl, blogPostUrl, presentationUrl, projectVisitUrl } from '@/lib/blog';
+import { faqAnswerParams, localizedUrl } from './config';
 
 /**
  * `/llms.txt` 본문 생성.
@@ -25,7 +24,6 @@ import { localizedUrl } from './config';
  */
 export function buildLlmsTxt(): string {
   const lines: string[] = [];
-  const params = faqParams();
 
   lines.push(`# ${t('ko', 'profile.name')} (${t('en', 'profile.name')}) — ${t('ko', 'profile.role')}`);
   lines.push('');
@@ -92,9 +90,7 @@ export function buildLlmsTxt(): string {
   lines.push('## Personal Projects');
   for (const project of personalProjects) {
     lines.push(
-      `- ${t('en', `projects.items.${project.key}.title`)} (${project.period}): ${
-        project.localizedUrl === 'blog' ? blogHomeUrl('en') : project.url
-      } — ${project.techStack.join(', ')} / deployed on ${project.deploy}`
+      `- ${t('en', `projects.items.${project.key}.title`)} (${project.period}): ${projectVisitUrl('en', project)} — ${project.techStack.join(', ')} / deployed on ${project.deploy}`
     );
     lines.push(`  - ${t('en', `projects.items.${project.key}.description`)}`);
   }
@@ -103,9 +99,7 @@ export function buildLlmsTxt(): string {
   lines.push('## Presentations & Articles');
   for (const presentation of presentations) {
     lines.push(
-      `- ${t('en', `projects.items.${presentation.key}.title`)} (${presentation.date}): ${
-        presentation.blogSlug ? blogPostUrl('en', presentation.blogSlug) : presentation.url
-      }`
+      `- ${t('en', `projects.items.${presentation.key}.title`)} (${presentation.date}): ${presentationUrl('en', presentation)}`
     );
     for (const link of presentation.links ?? []) {
       lines.push(`  - ${t('en', `projects.items.${presentation.key}.links.${link.id}`)}: ${blogPostUrl('en', link.blogSlug)}`);
@@ -127,9 +121,9 @@ export function buildLlmsTxt(): string {
   for (const id of faqIds) {
     lines.push('');
     lines.push(`### ${t('ko', `faq.items.${id}.question`)}`);
-    lines.push(t('ko', `faq.items.${id}.answer`, params));
+    lines.push(t('ko', `faq.items.${id}.answer`, faqAnswerParams('ko')));
     lines.push(`(EN) ${t('en', `faq.items.${id}.question`)}`);
-    lines.push(t('en', `faq.items.${id}.answer`, params));
+    lines.push(t('en', `faq.items.${id}.answer`, faqAnswerParams('en')));
   }
   lines.push('');
 

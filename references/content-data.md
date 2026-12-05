@@ -47,7 +47,8 @@
 화면과 AI 챗 프롬프트는 모두 `careerMetaValue(locale, meta)`로 값을 읽는다.
 
 **FAQ 추가**: `faqIds`에 id → 두 JSON의 `faq.items.{id}`. 수치는 문자열에 직접 쓰지 말고
-`{years}` 같은 자리표시자로 두고 `faqParams()`에 넣는다. 화면과 FAQPage JSON-LD가 같은 출처를 쓴다.
+`{years}` 같은 자리표시자로 두고 `faqParams()`에 넣는다. 경력 페이지 링크는 `{slug}Url`(예: `{wadizUrl}`)로 두면
+`faqAnswerParams(locale)`가 로케일별 절대 URL로 채운다. 화면·FAQPage JSON-LD·`/llms.txt`·챗이 같은 출처를 쓴다.
 
 **학습 아카이브 추가**: `studies.ts`에 `{ id, blogSlug }` → 두 JSON의
 `study.groups.{groupId}.links.{id}`에 제목. URL은 로케일에 맞춰 조립되므로 적지 않는다.

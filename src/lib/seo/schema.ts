@@ -1,7 +1,6 @@
 import {
   careers,
   faqIds,
-  faqParams,
   personalProjects,
   profileData,
   profileSameAs,
@@ -9,8 +8,16 @@ import {
 } from '@/helpers';
 import type { ICareerDetail } from '@/types';
 import { t, tList } from '@/lib/i18n/t';
-import { SITE_NAME, SITE_DESCRIPTION, HTML_LANG, absoluteUrl, localizedUrl } from './config';
+import {
+  SITE_NAME,
+  SITE_DESCRIPTION,
+  HTML_LANG,
+  absoluteUrl,
+  faqAnswerParams,
+  localizedUrl,
+} from './config';
 import { sectionPath } from '@/lib/sections';
+import { presentationUrl, projectVisitUrl } from '@/lib/blog';
 import type { Locale } from '@/lib/i18n/constants';
 
 type Schema = Record<string, unknown>;
@@ -24,8 +31,6 @@ const websiteId = (locale: Locale) => `${localizedUrl(locale, '/')}#website`;
  * `@id`를 고정해 다른 스키마(ProfilePage·BreadcrumbList 등)에서 동일 엔티티로 참조한다.
  */
 export function buildPersonSchema(locale: Locale = 'ko'): Schema {
-  const isKo = locale === 'ko';
-
   return {
     '@type': 'Person',
     '@id': personId(locale),
@@ -55,7 +60,7 @@ export function buildPersonSchema(locale: Locale = 'ko'): Schema {
     hasOccupation: {
       '@type': 'Occupation',
       name: t(locale, 'profile.role'),
-      occupationLocation: { '@type': 'Country', name: isKo ? '대한민국' : 'South Korea' },
+      occupationLocation: { '@type': 'Country', name: t(locale, 'profile.country') },
       skills: allTechStack().join(', '),
     },
   };
@@ -96,7 +101,7 @@ export function buildWebSiteSchema(locale: Locale = 'ko'): Schema {
     '@type': 'WebSite',
     '@id': websiteId(locale),
     url: localizedUrl(locale, '/'),
-    name: locale === 'ko' ? SITE_NAME.ko : SITE_NAME.en,
+    name: SITE_NAME[locale],
     description: SITE_DESCRIPTION[locale],
     inLanguage: ['ko-KR', 'en-US'],
     author: { '@id': personId(locale) },
@@ -110,7 +115,8 @@ export function buildProfilePageSchema(locale: Locale = 'ko'): Schema {
     '@type': 'ProfilePage',
     '@id': `${localizedUrl(locale, '/')}#profilepage`,
     url: localizedUrl(locale, '/'),
-    name: locale === 'ko' ? SITE_NAME.ko : SITE_NAME.en,
+    name: SITE_NAME[locale],
+    description: SITE_DESCRIPTION[locale],
     isPartOf: { '@id': websiteId(locale) },
     about: { '@id': personId(locale) },
     mainEntity: { '@id': personId(locale) },
@@ -124,7 +130,7 @@ export function buildProfilePageSchema(locale: Locale = 'ko'): Schema {
  * 화면(FaqSection)과 같은 i18n·수치를 사용하므로 내용이 어긋날 수 없다.
  */
 export function buildFaqSchema(locale: Locale = 'ko'): Schema {
-  const params = faqParams();
+  const params = faqAnswerParams(locale);
 
   return {
     '@type': 'FAQPage',
@@ -186,30 +192,45 @@ export function buildCareerPageSchema(company: ICareerDetail, locale: Locale = '
   };
 }
 
-/** 개인 프로젝트 / 발표·기고를 ItemList로 노출해 AI 검색이 목록을 추출하기 쉽게 만든다 */
+/**
+ * 개인 프로젝트 / 발표·기고를 ItemList로 노출해 AI 검색이 목록을 추출하기 쉽게 만든다.
+ * 방문 URL·이미지는 화면(ProjectSection)과 같은 규칙(`projectVisitUrl`·`presentationUrl`)으로 만든다.
+ */
 export function buildWorkListSchema(locale: Locale = 'ko'): Schema {
+  const urlOf = (url: string | undefined) => (url ? { url } : {});
+
   const items = [
-    ...personalProjects.map((project) => ({
-      '@type': 'SoftwareSourceCode' as const,
-      name: t(locale, `projects.items.${project.key}.title`),
-      description: t(locale, `projects.items.${project.key}.description`),
-      url: project.url,
-      ...(project.repo ? { codeRepository: project.repo } : {}),
-      programmingLanguage: project.techStack.join(', '),
-    })),
-    ...presentations.map((presentation) => ({
-      '@type': 'Article' as const,
-      name: t(locale, `projects.items.${presentation.key}.title`),
-      description: t(locale, `projects.items.${presentation.key}.description`),
-      url: presentation.url,
-      datePublished: presentation.publishedAt,
-    })),
+    ...personalProjects.map((project) => {
+      const image = project.localizedImage?.[locale] ?? project.image;
+      return {
+        '@type': 'SoftwareSourceCode' as const,
+        name: t(locale, `projects.items.${project.key}.title`),
+        description: t(locale, `projects.items.${project.key}.description`),
+        ...urlOf(projectVisitUrl(locale, project)),
+        ...(image ? { image: absoluteUrl(image) } : {}),
+        ...(project.repo ? { codeRepository: project.repo } : {}),
+        programmingLanguage: project.techStack.join(', '),
+      };
+    }),
+    ...presentations.map((presentation) => {
+      const name = t(locale, `projects.items.${presentation.key}.title`);
+      return {
+        '@type': 'Article' as const,
+        name,
+        headline: name,
+        description: t(locale, `projects.items.${presentation.key}.description`),
+        ...urlOf(presentationUrl(locale, presentation)),
+        image: absoluteUrl(presentation.image),
+        datePublished: presentation.publishedAt,
+      };
+    }),
   ];
 
   return {
     '@type': 'ItemList',
     '@id': `${localizedUrl(locale, '/')}#works`,
-    name: locale === 'ko' ? '개인 프로젝트 및 발표·기고' : 'Personal projects, talks and articles',
+    // 화면의 두 소제목을 그대로 잇는다 — 구조화 데이터에만 따로 적은 이름은 본문과 어긋난다
+    name: `${t(locale, 'projects.personal')} · ${t(locale, 'projects.presentation')}`,
     numberOfItems: items.length,
     itemListElement: items.map((item, index) => ({
       '@type': 'ListItem',

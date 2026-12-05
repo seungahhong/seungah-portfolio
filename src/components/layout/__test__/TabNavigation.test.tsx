@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TabNavigation } from '../TabNavigation';
 import { TabProvider } from '@/components/providers/TabContext';
@@ -78,6 +78,33 @@ describe('TabNavigation', () => {
 
     await user.keyboard('{ArrowUp}');
     expectActive(portfolio, chat);
+  });
+
+  it('[AC-1.12] 탭은 크롤러가 따라갈 수 있는 링크(a[href])이고 로케일 홈·?tab=chat을 가리킨다', { tags: ['smoke', 'regression'] }, () => {
+    const { portfolio, chat } = renderTabs();
+
+    // <button>은 Googlebot이 링크로 따라가지 않는다 — 챗 진입점이 정적 HTML에서 사라진다
+    expect(portfolio.tagName).toBe('A');
+    expect(chat.tagName).toBe('A');
+    expect(portfolio).toHaveAttribute('href', '/');
+    expect(chat).toHaveAttribute('href', '/?tab=chat');
+  });
+
+  it('[AC-1.13] 탭 클릭은 페이지를 이동하지 않고, 수정자 키 클릭은 브라우저 기본 동작(새 탭)에 맡긴다', { tags: ['regression'] }, () => {
+    const { portfolio, chat } = renderTabs();
+
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      chat.dispatchEvent(plain);
+    });
+    expect(plain.defaultPrevented).toBe(true);
+    expectActive(chat, portfolio);
+
+    const withMeta = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true });
+    act(() => {
+      portfolio.dispatchEvent(withMeta);
+    });
+    expect(withMeta.defaultPrevented).toBe(false);
   });
 
   it('[AC-1.4] Home·End는 첫·마지막 탭으로 이동한다', { tags: ['regression'] }, async () => {

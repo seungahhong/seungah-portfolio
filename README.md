@@ -5,7 +5,7 @@
 ## Features
 
 - **2-Tab Layout** — Portfolio 탭(기본)과 AI Chat 탭(`?tab=chat`)으로 구성된 하이브리드 레이아웃
-- **AI Chat (A2UI)** — Groq(Llama 3.3 70B) 기반 스트리밍 채팅 + 키워드 감지 카드 자동 첨부
+- **AI Chat (A2UI)** — Groq(GPT-OSS 120B) 기반 스트리밍 채팅 + 키워드 감지 카드 자동 첨부
 - **Portfolio** — About, 경력(4개 회사), 프로젝트, 학습 아카이브, FAQ, Contact 섹션
 - **Career 상세 페이지** — `/career/[slug]`·`/en/career/[slug]` SSG 페이지와 항목 단위 `#anchor` 딥링크
 - **SEO / GEO** — JSON-LD(Person·WebSite·ProfilePage·FAQPage·BreadcrumbList·ItemList), sitemap, AI 봇 허용 robots, `/llms.txt`, 동적 OG 이미지
@@ -23,7 +23,7 @@
 - **Framework**: Next.js 16 (App Router), React 19
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4
-- **AI**: Groq API (`groq-sdk`, Llama 3.3 70B)
+- **AI**: Groq API (`groq-sdk`, `openai/gpt-oss-120b`)
 - **Theme**: next-themes
 - **Email**: Nodemailer (Gmail SMTP)
 - **Markdown**: react-markdown + remark-gfm

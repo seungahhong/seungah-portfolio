@@ -1,6 +1,7 @@
 import type { Locale } from '@/lib/i18n/constants';
 import { t } from '@/lib/i18n/t';
-import { faqIds, faqParams } from '@/helpers';
+import { faqIds } from '@/helpers';
+import { faqAnswerParams } from '@/lib/seo/config';
 import AnchorLink from '@/components/ui/AnchorLink';
 
 interface FaqSectionProps {
@@ -10,12 +11,12 @@ interface FaqSectionProps {
 /**
  * 자주 묻는 질문.
  *
- * 문구는 i18n(`faq.items.{id}`), 수치는 `faqParams()`에서 온다 — 화면과 FAQPage JSON-LD가
+ * 문구는 i18n(`faq.items.{id}`), 수치·URL은 `faqAnswerParams()`에서 온다 — 화면과 FAQPage JSON-LD가
  * 같은 출처를 쓰므로 내용이 어긋날 수 없다.
  * 답변 본문은 접힘 여부와 무관하게 항상 DOM에 존재하므로 크롤러가 그대로 추출할 수 있다.
  */
 export default function FaqSection({ locale }: FaqSectionProps) {
-  const params = faqParams();
+  const params = faqAnswerParams(locale);
 
   return (
     <section id="faq" aria-labelledby="faq-heading" className="py-20 scroll-mt-28">

@@ -2,12 +2,13 @@ import { careers } from '../../helpers/datas/career';
 import { blogStats, experienceYears, profileData } from '../../helpers/datas/profile';
 import { personalProjects, presentations } from '../../helpers/datas/projects';
 import { studyGroups } from '../../helpers/datas/studies';
-import { faqIds, faqParams } from '../../helpers/datas/faq';
+import { faqIds } from '../../helpers/datas/faq';
 import { t, tList } from '../i18n/t';
 import { careerMetaValue } from '../i18n/career-meta';
 import { careerReferences, type CareerReferenceSource } from '../i18n/career-references';
-import { blogHomeUrl, blogPostUrl } from '../blog';
+import { blogHomeUrl, blogPostUrl, presentationUrl, projectVisitUrl } from '../blog';
 import { localizedPath, type Locale } from '../i18n/constants';
+import { faqAnswerParams } from '../seo/config';
 import { selectDetails, toTerms, type DetailCandidate } from './context-selector';
 
 /**
@@ -174,7 +175,7 @@ function buildDetailCandidates(lc: Locale): DetailCandidate[] {
 export function buildPortfolioSystemPrompt(locale: string = 'ko', query: string = ''): string {
   const isKo = locale === 'ko';
   const lc: Locale = isKo ? 'ko' : 'en';
-  const params = faqParams();
+  const params = faqAnswerParams(lc);
 
   const profileSection = `
 # Profile
@@ -228,7 +229,7 @@ ${careers
 ${personalProjects
   .map(
     (project) =>
-      `- **${t(lc, `projects.items.${project.key}.title`)}** (${project.period}): ${project.localizedUrl === 'blog' ? blogHomeUrl(lc) : project.url}\n  - ${t(lc, `projects.items.${project.key}.description`)}\n  - Tech: ${project.techStack.join(', ')}\n  - Deploy: ${project.deploy}`
+      `- **${t(lc, `projects.items.${project.key}.title`)}** (${project.period}): ${projectVisitUrl(lc, project)}\n  - ${t(lc, `projects.items.${project.key}.description`)}\n  - Tech: ${project.techStack.join(', ')}\n  - Deploy: ${project.deploy}`
   )
   .join('\n')}
 `.trim();
@@ -243,7 +244,7 @@ ${presentations
           `  - ${t(lc, `projects.items.${presentation.key}.links.${link.id}`)}: ${blogPostUrl(lc, link.blogSlug)}`
       )
       .join('\n');
-    return `- ${t(lc, `projects.items.${presentation.key}.title`)} (${presentation.date}): ${presentation.blogSlug ? blogPostUrl(lc, presentation.blogSlug) : presentation.url}${sub ? `\n${sub}` : ''}`;
+    return `- ${t(lc, `projects.items.${presentation.key}.title`)} (${presentation.date}): ${presentationUrl(lc, presentation)}${sub ? `\n${sub}` : ''}`;
   })
   .join('\n')}
 `.trim();

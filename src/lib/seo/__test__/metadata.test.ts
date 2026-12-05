@@ -59,6 +59,22 @@ describe('루트 메타데이터', () => {
   });
 });
 
+describe('OG 이미지 대체 텍스트', () => {
+  it('[AC-11.10] og:image:alt는 페이지 언어를 따른다 — 영어 페이지에 한국어 alt가 나가지 않는다', { tags: ['regression'] }, () => {
+    const altOf = (metadata: Metadata) =>
+      ((metadata.openGraph as { images?: { alt?: string }[] }).images ?? [])[0]?.alt ?? '';
+
+    for (const [locale, other] of [['ko', 'en'], ['en', 'ko']] as const) {
+      for (const metadata of [buildRootMetadata(locale), buildCareerMetadata(locale, 'wadiz')]) {
+        const alt = altOf(metadata);
+        expect(alt.startsWith(t(locale, 'profile.name')), alt).toBe(true);
+        expect(alt).toContain(t(locale, 'profile.role'));
+        expect(alt).not.toContain(t(other, 'profile.role'));
+      }
+    }
+  });
+});
+
 describe('경력 상세 메타데이터', () => {
   it('[AC-11.8] 제목은 "회사명 — 기간", 설명은 요약이고 /career/{slug}의 hreflang과 기술 10개까지의 키워드를 낸다', { tags: ['regression'] }, () => {
     const career = getCareerDetail('wadiz')!;
@@ -71,11 +87,23 @@ describe('경력 상세 메타데이터', () => {
       canonical: '/en/career/wadiz',
       languages: { 'ko-KR': '/career/wadiz', 'en-US': '/en/career/wadiz', 'x-default': '/career/wadiz' },
     });
-    expect(og(metadata)).toMatchObject({ type: 'article', url: `${SITE_URL}/en/career/wadiz` });
+    expect(og(metadata)).toMatchObject({
+      type: 'article',
+      url: `${SITE_URL}/en/career/wadiz`,
+      locale: 'en_US',
+      alternateLocale: ['ko_KR'],
+    });
 
-    // 와디즈는 기술이 10개를 넘는다 — 11번째부터는 키워드에 넣지 않는다
+    // 와디즈는 기술이 10개를 넘는다 — 11번째부터는 키워드에 넣지 않는다.
+    // 영어에서는 표시명과 법인명이 같으므로(Wadiz) 한 번만 나가야 한다.
     expect(career.techStack.length).toBeGreaterThan(10);
-    expect(metadata.keywords).toEqual([name, career.legalName, ...career.techStack.slice(0, 10)]);
+    expect(name).toBe(career.legalName);
+    expect(metadata.keywords).toEqual([name, ...career.techStack.slice(0, 10)]);
+    expect(buildCareerMetadata('ko', 'wadiz').keywords).toEqual([
+      t('ko', 'career.companies.wadiz.title'),
+      career.legalName,
+      ...career.techStack.slice(0, 10),
+    ]);
   });
 
   it('[AC-11.9] 없는 slug는 빈 메타데이터를 돌려준다', { tags: ['regression'] }, () => {

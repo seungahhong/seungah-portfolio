@@ -1,4 +1,4 @@
-import { blogStats, experienceYears } from '@/helpers';
+import { blogStats, careers, experienceYears, faqParams } from '@/helpers';
 import { t } from '@/lib/i18n/t';
 import { localizedPath, type Locale } from '@/lib/i18n/constants';
 
@@ -83,8 +83,19 @@ export const OG_IMAGE = {
   url: '/opengraph-image',
   width: 1200,
   height: 630,
-  alt: `${t('ko', 'profile.name')} (${t('en', 'profile.name')}) — ${t('ko', 'profile.role')}`,
 } as const;
+
+/**
+ * 로케일별 OG 이미지 메타.
+ *
+ * 대체 텍스트는 페이지 언어를 따른다 — 한 벌로 두었을 때 영어 페이지에 한국어 `og:image:alt`가 나갔다.
+ */
+export function ogImage(locale: Locale) {
+  return {
+    ...OG_IMAGE,
+    alt: `${t(locale, 'profile.name')} (${t(locale, 'profile.nameAlt')}) — ${t(locale, 'profile.role')}`,
+  };
+}
 
 export const OG_LOCALES = { ko: 'ko_KR', en: 'en_US' } as const;
 export const HTML_LANG = { ko: 'ko-KR', en: 'en-US' } as const;
@@ -97,6 +108,24 @@ export function absoluteUrl(path = '/'): string {
 /** 로케일별 절대 URL — `/career/wadiz` → `https://.../en/career/wadiz` */
 export function localizedUrl(locale: Locale, path = '/'): string {
   return absoluteUrl(localizedPath(locale, path));
+}
+
+/**
+ * FAQ 답변에 주입할 값 — `faqParams()`의 실측값에 경력 상세 페이지의 로케일별 절대 URL을 더한다.
+ * 회사마다 `{slug}Url` 자리표시자가 생긴다(`{wadizUrl}` → `https://…/en/career/wadiz`).
+ *
+ * `helpers`는 로케일 경로 규칙을 모르므로(의존 방향 lib → helpers) URL은 여기서 조립한다.
+ * 답변에 경로를 문자열로 적어 두면 영어 답변이 한국어 페이지(`/career/wadiz`)를 가리키고,
+ * 상대 경로라 AI 검색이 인용할 때 링크로 쓰지도 못한다.
+ * 화면(FaqSection)·FAQPage JSON-LD·`/llms.txt`·챗 프롬프트가 모두 이 함수를 쓴다.
+ */
+export function faqAnswerParams(locale: Locale): Record<string, string | number> {
+  return {
+    ...faqParams(),
+    ...Object.fromEntries(
+      careers.map((company) => [`${company.slug}Url`, localizedUrl(locale, `/career/${company.slug}`)])
+    ),
+  };
 }
 
 /**

@@ -3,6 +3,11 @@
     "title": "홍승아 포트폴리오",
     "description": "프론트엔드에서 풀스택·AI 워크플로까지 반경을 넓혀온 개발자, 홍승아입니다."
   },
+  "notFound": {
+    "title": "페이지를 찾을 수 없습니다",
+    "description": "주소가 바뀌었거나 삭제된 페이지입니다.",
+    "home": "홈으로 가기"
+  },
   "nav": {
     "home": "홈",
     "about": "소개",
@@ -33,6 +38,7 @@
     "role": "프론트엔드 개발자",
     "headline": "프론트엔드에서 시작해 풀스택과 AI 워크플로까지 반경을 넓혀온 개발자입니다. 커머스 서비스의 레거시 현대화, 글로벌 전환, 클라우드 이전을 직접 수행했습니다.",
     "location": "대한민국 서울",
+    "country": "대한민국",
     "photoAlt": "프로필 사진"
   },
   "about": {
@@ -378,7 +384,7 @@
     "items": {
       "portfolio": {
         "title": "개인 포트폴리오",
-        "description": "하이브리드 2탭 아키텍처 — SSR 포트폴리오와 클라이언트 AI 챗을 한 화면에서 전환합니다. Next.js 16 App Router / React 19 / TypeScript 5 / Tailwind CSS 4 기반이며, Groq(Llama 3.3 70B) 스트리밍 챗봇과 키워드 감지 데이터 카드, ko/en 다국어, 다크모드, WAI-ARIA Tabs 접근성을 갖췄습니다."
+        "description": "하이브리드 2탭 아키텍처 — SSR 포트폴리오와 클라이언트 AI 챗을 한 화면에서 전환합니다. Next.js 16 App Router / React 19 / TypeScript 5 / Tailwind CSS 4 기반이며, Groq(GPT-OSS 120B) 스트리밍 챗봇과 키워드 감지 데이터 카드, ko/en 다국어, 다크모드, WAI-ARIA Tabs 접근성을 갖췄습니다."
       },
       "blog": {
         "title": "개인 기술블로그",
@@ -547,7 +553,7 @@
       },
       "wadiz": {
         "question": "와디즈에서 담당한 업무는 무엇인가요?",
-        "answer": "펀딩·스토어·메이커페이지 스튜디오 등 메이커 서비스 전 영역을 담당했습니다. 스토어 상세페이지와 글로벌 메이커 스튜디오를 신규 구축했고, 레거시 JSP 모놀리스를 5년 8개월간 운영하며 React로 점진 전환했으며, IDC 환경을 AWS EKS로 이전했습니다. 자세한 내용은 /career/wadiz 페이지에서 확인할 수 있습니다."
+        "answer": "펀딩·스토어·메이커페이지 스튜디오 등 메이커 서비스 전 영역을 담당했습니다. 스토어 상세페이지와 글로벌 메이커 스튜디오를 신규 구축했고, 레거시 JSP 모놀리스를 5년 8개월간 운영하며 React로 점진 전환했으며, IDC 환경을 AWS EKS로 이전했습니다. 자세한 내용은 {wadizUrl} 에서 확인할 수 있습니다."
       },
       "test": {
         "question": "테스트 자동화는 어떻게 구축했나요?",

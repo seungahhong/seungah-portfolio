@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import FaqSection from '../FaqSection';
 import { t } from '@/lib/i18n/t';
-import { experienceYears, faqIds, faqParams } from '@/helpers';
+import { experienceYears, faqIds } from '@/helpers';
+import { faqAnswerParams } from '@/lib/seo/config';
 
 /** API 경계: 해당 없음. 셀렉터: 1 getByRole('region' | 'heading' | 'link'), 4 getByText. */
 const questionsOf = (locale: 'ko' | 'en') => faqIds.map((id) => t(locale, `faq.items.${id}.question`));
@@ -20,7 +21,7 @@ describe('FaqSection', () => {
   it('[AC-20.2] 접힌 답변도 DOM에 있고 데이터 수치로 치환돼 자리표시자가 없다', { tags: ['regression'] }, () => {
     render(<FaqSection locale="en" />);
     const region = screen.getByRole('region', { name: t('en', 'faq.title') });
-    const params = faqParams();
+    const params = faqAnswerParams('en');
 
     // 크롤러가 추출해야 하므로 접힘 여부와 무관하게 답변 본문이 있어야 한다(references/seo-geo.md)
     for (const id of faqIds) expect(within(region).getByText(t('en', `faq.items.${id}.answer`, params))).toBeInTheDocument();

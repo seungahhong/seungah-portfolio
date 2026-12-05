@@ -10,6 +10,13 @@ const nextConfig: NextConfig = {
    * playwright.config.ts가 NEXT_DIST_DIR로 자기 디렉터리를 쓰게 해 공유 상태를 없앤다.
    */
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  /**
+   * 루트 레이아웃이 `(ko)`·`(en)` 둘이라 매칭 실패 URL을 감쌀 레이아웃이 없다.
+   * `src/app/global-not-found.tsx`가 `<html lang>`·metadataBase를 갖춘 404를 직접 그린다.
+   */
+  experimental: {
+    globalNotFound: true,
+  },
   images: {
     remotePatterns: [
       {

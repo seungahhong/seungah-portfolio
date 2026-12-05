@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, KeyboardEvent } from 'react';
+import { useCallback, KeyboardEvent, MouseEvent } from 'react';
 import { useTab, TabType } from '@/components/providers/TabContext';
 import { useT } from '@/lib/i18n/useT';
 import type { TKey } from '@/lib/i18n/t';
+import { tabPath } from '@/lib/sections';
 
 /**
  * WAI-ARIA Tabs 패턴의 탭 목록 — iOS 세그먼티드 컨트롤 형태.
@@ -13,6 +14,11 @@ import type { TKey } from '@/lib/i18n/t';
  *
  * 검색엔진과 AI 크롤러가 첫 화면에서 본문(SSR 포트폴리오)을 읽을 수 있도록
  * 포트폴리오 탭을 첫 번째이자 기본값으로 배치한다.
+ *
+ * 각 탭은 `<button>`이 아니라 `<a role="tab" href>`다. 크롤러는 `href`가 있는 `<a>`만 링크로 따라가므로
+ * 버튼이면 `?tab=chat` 진입점이 정적 HTML에서 보이지 않는다. 클릭은 가로채 탭 상태만 바꾸고
+ * (같은 문서라 페이지 이동이 필요 없다), 수정자 키 클릭(새 탭 열기)은 브라우저 기본 동작에 맡긴다.
+ * WAI-ARIA는 `role="tab"`을 `<a>`에 다는 것을 허용한다 — 역할·roving tabindex·방향키 동작은 그대로다.
  */
 const TABS: { id: TabType; labelKey: TKey }[] = [
   { id: 'portfolio', labelKey: 'nav.tab.portfolio' },
@@ -48,7 +54,16 @@ function TabIcon({ id }: { id: TabType }) {
 
 export function TabNavigation() {
   const { activeTab, setActiveTab } = useTab();
-  const { t } = useT();
+  const { t, locale } = useT();
+
+  const handleClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>, tab: TabType) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      setActiveTab(tab);
+    },
+    [setActiveTab]
+  );
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
@@ -87,14 +102,15 @@ export function TabNavigation() {
       {TABS.map(tab => {
         const isActive = activeTab === tab.id;
         return (
-          <button
+          <a
             key={tab.id}
             id={`tab-${tab.id}`}
+            href={tabPath(locale, tab.id)}
             role="tab"
             aria-selected={isActive}
             aria-controls={`tabpanel-${tab.id}`}
             tabIndex={isActive ? 0 : -1}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={(event) => handleClick(event, tab.id)}
             className={[
               'inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full',
               'transition-all duration-300',
@@ -106,7 +122,7 @@ export function TabNavigation() {
           >
             <TabIcon id={tab.id} />
             {t(tab.labelKey)}
-          </button>
+          </a>
         );
       })}
     </div>

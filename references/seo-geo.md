@@ -35,6 +35,23 @@
 `alternatesFor(locale, path)` 하나가 canonical과 languages를 함께 만들고, 사이트맵도 같은 규칙을 쓴다.
 언어별 URL이 없으면 성립하지 않는 신호이므로, 로케일 라우팅을 되돌린다면 hreflang도 함께 제거해야 한다.
 
+**메타데이터는 상속된다.** 루트 레이아웃의 canonical(`/`)·hreflang·og:url은 하위 라우트가 덮지 않으면
+그대로 나간다. `/contact`가 그렇게 noindex인데도 canonical이 홈을 가리켰다 — 상속을 끊으려면
+`alternates: {}`를 명시한다. 레이아웃 객체만 보는 단위 테스트로는 안 보이므로 `verify:runtime` V5가 산출물에서 본다.
+
+`og:image:alt`도 페이지 언어를 따른다(`ogImage(locale)`). 한 벌로 두면 영어 페이지에 한국어 alt가 나간다.
+
+## 사이트맵 lastmod
+
+싣지 않는다. 빌드 시각을 넣으면 배포마다 모든 URL이 "방금 수정됨"이 되고, 구글은 일관되게 정확하지 않은
+lastmod를 무시한다. 페이지별 실제 수정 시각의 출처가 생기면 그때 넣는다.
+
+## 404
+
+루트 레이아웃이 둘이라 매칭 실패 URL(없는 `/career/[slug]` 포함)을 감쌀 레이아웃이 없다.
+`app/global-not-found.tsx`(`experimental.globalNotFound`)가 `<html lang>`·`metadataBase`와 두 언어 홈 링크를 갖춘
+404를 그린다. 없으면 og:image가 `localhost:3000`을 가리키는 lang 없는 기본 404가 나간다(`verify:runtime` V7).
+
 ## robots / llms.txt
 
 - `robots.ts`는 전통 검색 봇과 생성형 AI 봇(GPTBot·ClaudeBot·PerplexityBot·Google-Extended 등)을
@@ -42,6 +59,13 @@
 - `/contact`는 robots로 막지 않는다. 크롤링을 차단하면 그 페이지의 `noindex` 메타를 읽지 못해
   오히려 색인에서 빠지지 않는다. noindex 하나만 쓴다.
 - `/llms.txt`는 AI 에이전트가 HTML 파싱 없이 사이트 전체를 읽도록 한 평문이다. 한/영 URL과 요약을 함께 싣는다.
+
+## 크롤 가능한 링크
+
+크롤러는 `href`가 있는 `<a>`만 따라간다. 내비게이션(탭·섹션 목차·언어 전환·경력 카드)은 전부 `<a href>`다.
+`<button>` + `onClick` 이동은 Search Console이 링크로 인식하지 않아 그 경로가 링크 그래프에서 사라진다.
+방문 URL 규칙(`projectVisitUrl`·`presentationUrl`·`tabPath`·`sectionPath`)은 `lib/`에 한 번만 두고 화면·JSON-LD·
+`/llms.txt`·챗 프롬프트가 함께 쓴다 — JSON-LD만 따로 조립했을 때 ItemList 두 항목의 url이 비어 나갔다.
 
 ## 콘텐츠 작성 규칙 (GEO)
 

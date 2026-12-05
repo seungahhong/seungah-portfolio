@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { t } from '@/lib/i18n/t';
 import { personalProjects, presentations } from '@/helpers';
 import SkillBadge from '@/components/ui/SkillBadge';
-import { blogHomeUrl, blogPostUrl } from '@/lib/blog';
+import { blogPostUrl, presentationUrl, projectVisitUrl } from '@/lib/blog';
 import type { Locale } from '@/lib/i18n/constants';
 import AnchorLink from '@/components/ui/AnchorLink';
 
@@ -55,7 +55,7 @@ export default function ProjectSection({ locale }: ProjectSectionProps) {
           const anchorId = `project-${project.key}`;
           const title = t(locale, `projects.items.${project.key}.title`);
           // 기술블로그처럼 언어별 주소·이미지가 있는 경우 화면 로케일에 맞춘다
-          const visitUrl = project.localizedUrl === 'blog' ? blogHomeUrl(locale) : project.url;
+          const visitUrl = projectVisitUrl(locale, project);
           const imageSrc = project.localizedImage?.[locale] ?? project.image;
 
           return (
@@ -138,7 +138,7 @@ export default function ProjectSection({ locale }: ProjectSectionProps) {
         {presentations.map((pres, i) => {
           const anchorId = `project-${pres.key}`;
           const title = t(locale, `projects.items.${pres.key}.title`);
-          const mainUrl = pres.blogSlug ? blogPostUrl(locale, pres.blogSlug) : pres.url;
+          const mainUrl = presentationUrl(locale, pres);
 
           return (
             <article

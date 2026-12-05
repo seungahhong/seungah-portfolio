@@ -42,7 +42,7 @@ Next.js는 최상위 route group마다 루트 레이아웃을 두는 것을 허�
 
 ## AI 챗
 
-- `lib/chat/groq.ts` — Groq(Llama 3.3 70B) 스트리밍. `GROQ_API_KEY`가 없으면 `isChatConfigured()`가
+- `lib/chat/groq.ts` — Groq(`openai/gpt-oss-120b`) 스트리밍 — Llama 3.3 70B는 2026-08 무료 티어에서 폐기됐다. `GROQ_API_KEY`가 없으면 `isChatConfigured()`가
   false를 반환하고 챗 탭이 비활성 안내를 띄운다. 그 외 기능은 정상 동작한다.
 - `lib/chat/portfolio-context.ts` — 시스템 프롬프트를 데이터·i18n에서 생성한다. 프롬프트에 사실을
   직접 적지 말 것(본문과 어긋난다).
