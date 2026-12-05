@@ -1,0 +1,28 @@
+name: setup
+description: pnpm·Node 설치와 의존성 설치(+선택적으로 Playwright 브라우저). 테스트 워크플로가 공유한다.
+
+inputs:
+  playwright:
+    description: "'true'면 Playwright chromium과 OS 의존성을 설치한다(E2E 잡 전용)."
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      # 버전은 package.json의 packageManager 필드에서 읽는다 — 로컬과 CI를 같은 값에 묶는다.
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    # --ignore-scripts 필수: prepare 스크립트의 husky가 core.hooksPath를 건드린다.
+    # CI에 git 훅은 불필요하고, 훅 설치가 실패하면 install 전체가 죽는다.
+    - shell: bash
+      run: pnpm install --frozen-lockfile --ignore-scripts
+
+    - if: inputs.playwright == 'true'
+      shell: bash
+      run: pnpm exec playwright install --with-deps chromium

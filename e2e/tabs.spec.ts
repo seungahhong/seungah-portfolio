@@ -7,7 +7,8 @@ const CHAT = t('ko', 'nav.tab.chat');
 
 /**
  * showstopper만 본다 — 홈이 뜨고 두 탭이 전환되는가. 얕은 reachability다.
- * smoke는 live 전용이다(@e2e-mock·mock 주입 없음) — CI에 들지 않고 수동 `test:e2e:smoke:live`로만 돈다.
+ * smoke는 live 모드 전용이다(@e2e-mock·mock 주입 없음) — `test:e2e:smoke:live`로 돈다. /api/*를 부르지 않으므로
+ * main PR 게이트(test-pr.yml)에서 자격증명 없이 돌아도 외부 호출이 생기지 않는다.
  * smoke ⊆ regression이라 붙는 @regression의 오라클도 이 수준으로 얕다 — 깊은 회귀는 TabNavigation.test.tsx가 맡는다.
  */
 test('[AC-1.10] 홈에서 두 탭이 보이고 챗 탭으로 전환된다', { tag: ['@smoke', '@regression', '@e2e-live'] }, async ({ page }) => {
