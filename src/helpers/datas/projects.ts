@@ -38,13 +38,14 @@ export const presentations: IPresentation[] = [
   {
     key: 'harness',
     image: '/study_logo.jpeg',
-    date: '2026.06 ~ 2026.07',
+    date: '2026.06 ~ 2026.11',
     publishedAt: '2026-06',
     blogSlug: '2026-06-04-fe-harness',
     links: [
       { id: 'fe-harness', blogSlug: '2026-06-04-fe-harness' },
       { id: 'meta-harness', blogSlug: '2026-07-05-meta-harness' },
       { id: 'product-spec', blogSlug: '2026-07-12-product-spec-harness' },
+      { id: 'test-layering-harness', blogSlug: '2026-11-22-test-layering-harness' },
       { id: 'rag', blogSlug: '2026-06-01-RAG' },
       { id: 'llm-wiki', blogSlug: '2026-06-02-LLM-WIKI' },
       { id: 'marketplace', blogSlug: '2026-06-03-claude-marketplace' },

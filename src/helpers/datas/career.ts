@@ -62,7 +62,7 @@ export const careers: ICareerDetail[] = [
         meta: [
           { labelKey: 'role', valueKey: 'fullstack' },
           { labelKey: 'backend', value: 'Java, Spring Boot, Spring Cloud, MyBatis, MySQL' },
-          { labelKey: 'devops', value: 'AWS EKS, Kubernetes, Helm, Docker, GitHub Actions(OIDC)' },
+          { labelKey: 'devops', value: 'AWS EKS, Kubernetes, Helm, ArgoCD, Docker, GitHub Actions(OIDC)' },
         ],
       },
       {

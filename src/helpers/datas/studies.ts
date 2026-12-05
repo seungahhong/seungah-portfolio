@@ -20,6 +20,7 @@ export const studyGroups: IStudyGroup[] = [
       { id: 'fe-harness', blogSlug: '2026-06-04-fe-harness' },
       { id: 'meta-harness', blogSlug: '2026-07-05-meta-harness' },
       { id: 'product-spec', blogSlug: '2026-07-12-product-spec-harness' },
+      { id: 'test-layering-harness', blogSlug: '2026-11-22-test-layering-harness' },
       { id: 'figma-mcp', blogSlug: '2025-06-28-figma-mcp-link' },
     ],
   },

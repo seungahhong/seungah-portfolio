@@ -195,7 +195,7 @@
             "linkTitle": "CRA to Vite migration article",
             "imageAlts": [],
             "points": [
-              "Upgraded React step by step (v16.8 → v18 → v19) and migrated Next.js 12 → 13, making the latest ecosystem based on concurrent rendering available.",
+              "Upgraded React step by step (v16.8 → v18 → v19) and migrated Next.js 12 → 13 → 16, making the latest ecosystem based on concurrent rendering available.",
               "Migrated the build system from webpack (CRA) to Vite and kept pace up to Vite 8 and Node.js 22, improving dev server startup and build speed. Also moved the Maker Center admin from CRA to Vite 8, ESLint 10, and TypeScript 7.",
               "Switched from yarn classic to pnpm and then to a root pnpm workspace, resolving phantom dependency and storage space issues.",
               "Established planning/design/API review, technology adoption review, development schedule estimation, and follow-up task management as a single development process and rolled it out to the team.",
@@ -203,7 +203,7 @@
               "Introduced Storybook, API interface sharing, and MSW so work could proceed in parallel with other departments, improving development speed and efficiency.",
               "Continued follow-up work such as performance and web accessibility improvements even after development was complete, raising service quality and stability.",
               "Standardized ESLint (flat config), Prettier, stylelint, and husky across the entire studio in one pass, eliminating code style debates.",
-              "Removed repetitive work with scheduled workflows — automatic merging of localization branches and regular release branch preparation."
+              "Removed repetitive work by automating the merging of localization branches with scheduled workflows."
             ]
           },
           "msw": {
@@ -223,7 +223,7 @@
               "Introduced Vitest unit/integration tests and Playwright E2E tests, and automated the developer verification flow based on the QA team's verification scenarios.",
               "Started with Cypress sanity tests, migrated to Playwright E2E, and built independent E2E workspaces for the funding, store, and startup studios with GitHub Actions scheduled runs and Slack notifications.",
               "Separated a state-pinned mock lane from a live-environment lane, and split CI execution scope by stage with a smoke, regression, and nightly suite tag system.",
-              "Replaced data-testid-dependent selectors with role queries and locale-agnostic label matchers, and immediate assertions with waitFor-based waits, so tests do not break across languages and environments.",
+              "Replaced data-testid-dependent selectors with role queries and locale-agnostic label matchers, and immediate assertions with ones that wait for the result to appear, so tests do not break across languages and environments.",
               "Prevented runtime errors from missing translation keys by removing ts-ignore and checking i18n key existence, and operated Sentry error monitoring (code-managed releases, per-environment attributes, source map builds)."
             ]
           },
@@ -265,6 +265,7 @@
               "Created the studio CLAUDE.md and organized it into component rules, web accessibility guidelines, and per-topic documents, keeping the development guidelines agents follow inside the repository.",
               "Codified the entire development process into an executable pipeline (research → prd → develop → review → verify orchestrator).",
               "product-spec — a 7-stage harness running from planning draft → PRD → adversarial validation → acceptance criteria (Given-When-Then) that validates planning quality before development begins.",
+              "test-layering — a harness that lays out product-spec's acceptance criteria across smoke, regression, and nightly suites and unit, integration, and E2E layers, used to build the test environment for each CI stage.",
               "Enforced deterministic guardrails as hooks — blocking dangerous commands, blocking creation of sensitive files, and automatic linting. Applied the branching principle that \"anything requiring judgment is a rule, anything that must be obeyed is a hook.\"",
               "Automated the commit convention as a skill to enforce issue key and type formats, and kept automated PR code review (Claude Code Action) resident in CI, shortening review lead time."
             ]
@@ -443,11 +444,12 @@
       },
       "harness": {
         "title": "AI Harness Engineering Series",
-        "description": "Six articles covering how a team development process was codified into an executable pipeline, and how a harness can diagnose and repair itself through a meta loop.",
+        "description": "Seven articles covering how a team development process was codified into an executable pipeline, how a harness can diagnose and repair itself through a meta loop, and how acceptance criteria are split into layered unit, integration, and E2E tests added one approval at a time.",
         "links": {
           "fe-harness": "Frontend Harness Engineering",
           "meta-harness": "Self-healing Harness Engineering (meta-harness)",
           "product-spec": "Product Spec Harness (product-spec-harness)",
+          "test-layering-harness": "Layered Tests from Acceptance Criteria (test-layering)",
           "rag": "Building a Semantic + Keyword Hybrid Search RAG",
           "llm-wiki": "LLM Wiki — Curating Knowledge Ahead of Retrieval",
           "marketplace": "Building a Claude Code Plugin Marketplace"
@@ -477,6 +479,7 @@
           "fe-harness": "Frontend Harness",
           "meta-harness": "meta-harness",
           "product-spec": "product-spec Harness",
+          "test-layering-harness": "test-layering Harness",
           "figma-mcp": "Figma MCP Integration"
         }
       },
@@ -610,7 +613,7 @@
       },
       "ai-workflow": {
         "question": "How was the AI development workflow built?",
-        "answer": "The whole development cycle is codified as a research → prd → develop → review → verify orchestrator. Alongside it runs product-spec, which validates planning quality before implementation starts."
+        "answer": "The whole development cycle is codified as a research → prd → develop → review → verify orchestrator. Alongside it runs product-spec, which validates planning quality before implementation starts. The acceptance criteria (Given-When-Then) it produces are laid out with test-layering-harness across unit, integration, and E2E layers and smoke, regression, and nightly suites, driving acceptance-criteria-based test-driven development."
       },
       "performance": {
         "question": "Any web performance optimization experience?",

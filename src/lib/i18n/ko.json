@@ -149,7 +149,7 @@
             "linkTitle": "CRA to Vite 마이그레이션 아티클",
             "imageAlts": [],
             "points": [
-              "React를 v16.8 → v18 → v19로 단계적으로 올리고 Next.js 12 → 13 마이그레이션을 수행해 동시성 렌더링 기반의 최신 생태계를 사용할 수 있게 했습니다.",
+              "React를 v16.8 → v18 → v19로 단계적으로 올리고 Next.js 12 → 13 → 16 마이그레이션을 수행해 동시성 렌더링 기반의 최신 생태계를 사용할 수 있게 했습니다.",
               "빌드 시스템을 webpack(CRA)에서 Vite로 전환하고 Vite 8·Node.js 22까지 따라가며 개발 서버 기동과 빌드 속도를 개선했습니다. 메이커센터 어드민도 CRA에서 Vite 8·ESLint 10·TypeScript 7로 전환했습니다.",
               "yarn classic에서 pnpm으로, 이어서 루트 pnpm 워크스페이스로 전환해 유령 의존성과 저장 공간 문제를 해결했습니다.",
               "기획·디자인·API 검토, 도입기술 검토, 개발 일정 산정, 후속과제 관리를 하나의 개발 프로세스로 정립해 팀에 도입했습니다.",
@@ -157,7 +157,7 @@
               "타부서와 병렬로 업무를 진행하기 위해 스토리북·API 인터페이스 공유·MSW를 도입해 개발 속도와 효율성을 높였습니다.",
               "개발 완료 이후에도 성능 개선·웹접근성 개선 등 후속 작업을 이어가며 서비스 품질과 안정성을 끌어올렸습니다.",
               "ESLint(flat config)·Prettier·stylelint·husky를 스튜디오 전반에 일괄 표준화해 코드 스타일 논쟁을 제거했습니다.",
-              "스케줄 워크플로로 반복 업무를 제거했습니다 — 다국어 브랜치 자동 병합, 정기 배포 브랜치 준비."
+              "스케줄 워크플로로 다국어 브랜치 병합을 자동화해 반복 업무를 제거했습니다."
             ]
           },
           "msw": {
@@ -177,7 +177,7 @@
               "Vitest 유닛/통합 테스트와 Playwright E2E 테스트를 도입하고, QA팀 검증 시나리오를 기반으로 개발자 검증 Flow를 자동화했습니다.",
               "Cypress sanity 테스트로 출발해 Playwright E2E로 전환하고, 펀딩·스토어·스타트업 스튜디오별 독립 E2E 워크스페이스와 GitHub Actions 스케줄 실행·Slack 알림을 구축했습니다.",
               "상태를 고정한 mock 레인과 실환경 live 레인을 분리하고, smoke·regression·nightly 스위트 태그 체계로 CI 단계별 실행 범위를 나눴습니다.",
-              "data-testid 의존 셀렉터를 role 쿼리·로케일 무관 라벨 매처로, 즉시 검사를 waitFor 기반 대기로 바꿔 다국어·다환경에서 깨지지 않는 테스트로 만들었습니다.",
+              "data-testid 의존 셀렉터를 role 쿼리·로케일 무관 라벨 매처로, 즉시 검사를 결과가 나타날 때까지 기다리는 검사로 바꿔 다국어·다환경에서 깨지지 않는 테스트로 만들었습니다.",
               "ts-ignore 제거와 i18n 키 존재 검증으로 번역 키 누락 런타임 오류를 사전에 차단하고, Sentry 에러 모니터링(코드 기반 릴리스 관리·환경별 속성 분리·소스맵 빌드)을 운영했습니다."
             ]
           },
@@ -219,6 +219,7 @@
               "스튜디오 CLAUDE.md를 만들고 컴포넌트 규칙·웹 접근성 지침·주제별 문서로 정비해, 에이전트가 따를 개발 지침을 저장소 안에 두었습니다.",
               "개발 전 과정을 실행 가능한 파이프라인으로 코드화했습니다 (research → prd → develop → review → verify 오케스트레이터).",
               "product-spec — 기획 초안 → PRD → 적대적 검증 → 인수조건(Given-When-Then)에 이르는 7단계 하네스로 개발 착수 전 기획 품질을 검증합니다.",
+              "test-layering — product-spec의 인수조건을 smoke·regression·nightly 스위트와 유닛·통합·E2E 계층으로 나눠 배치하는 하네스로, CI 단계별 테스트 환경을 구축했습니다.",
               "결정론적 가드레일을 hook으로 강제했습니다 — 위험 명령 차단·민감 파일 생성 차단·자동 린트. \"판단이 필요한 것은 rule, 반드시 지켜야 하는 것은 hook\"이라는 분기 원칙을 적용했습니다.",
               "커밋 컨벤션을 스킬로 자동화해 이슈키·타입 형식을 강제하고, PR 자동 코드리뷰(Claude Code Action)를 CI에 상주시켜 리뷰 리드타임을 단축했습니다."
             ]
@@ -385,11 +386,12 @@
       },
       "harness": {
         "title": "AI 하네스 엔지니어링 시리즈",
-        "description": "팀 개발 프로세스를 실행 가능한 파이프라인으로 코드화한 과정과, 하네스가 스스로를 진단·개선하는 메타 루프 설계를 6편의 아티클로 정리했습니다.",
+        "description": "팀 개발 프로세스를 실행 가능한 파이프라인으로 코드화한 과정과, 하네스가 스스로를 진단·개선하는 메타 루프 설계, 인수조건을 Unit·Integration·E2E 계층별 테스트로 나눠 하나씩 승인받으며 추가하는 테스트 하네스를 7편의 아티클로 정리했습니다.",
         "links": {
           "fe-harness": "Frontend 하네스 엔지니어링",
           "meta-harness": "자가치유 하네스 엔지니어링 (meta-harness)",
           "product-spec": "제품 스펙 하네스 (product-spec-harness)",
+          "test-layering-harness": "인수조건 기반 계층별 테스트 (test-layering)",
           "rag": "시맨틱 + 키워드 하이브리드 검색 RAG 구축",
           "llm-wiki": "LLM Wiki — 지식을 미리 정리해 두는 위키 패턴",
           "marketplace": "Claude Code 플러그인 마켓플레이스 구축"
@@ -419,6 +421,7 @@
           "fe-harness": "Frontend 하네스",
           "meta-harness": "meta-harness",
           "product-spec": "product-spec 하네스",
+          "test-layering-harness": "test-layering 하네스",
           "figma-mcp": "Figma MCP 연동"
         }
       },
@@ -552,7 +555,7 @@
       },
       "ai-workflow": {
         "question": "AI 개발 워크플로는 어떻게 구축했나요?",
-        "answer": "개발 전 과정을 research → prd → develop → review → verify 오케스트레이터로 코드화했고, 기획 품질을 검증하는 product-spec 하네스를 함께 운영합니다."
+        "answer": "개발 전 과정을 research → prd → develop → review → verify 오케스트레이터로 코드화했고, 기획 품질을 검증하는 product-spec 하네스를 함께 운영합니다. product-spec이 도출한 인수조건(Given-When-Then)은 test-layering-harness로 Unit·Integration·E2E 계층과 smoke·regression·nightly 스위트에 배치해, 인수조건 기반 테스트 주도 개발로 이어 갑니다."
       },
       "performance": {
         "question": "성능 개선 경험이 있나요?",
