@@ -6,9 +6,14 @@ import { defineConfig, devices } from '@playwright/test';
  * - 기본(`E2E_MODE` 미설정) = **mock**: `e2e/fixtures/api.ts`가 /api/* 를 fixture로 가로챈다.
  * - `E2E_MODE=live`         = **live**: 가로채지 않고 실제 Groq·Gmail로 나간다(수동 on-demand).
  *
- * live는 CI 고정 스테이지를 갖지 않는다.
- * 수동 실행: `pnpm test:e2e:smoke:live`(smoke) · `pnpm test:e2e:regression:live`(regression live 패스 — 실제 메일·Groq 쿼터)
+ * live 모드의 CI 스테이지는 E2E smoke 하나뿐이다(main PR, 자격증명 없이 — smoke는 /api/*를 부르지 않는다).
+ * 실제 외부 호출이 나는 regression live 패스는 수동 전용: `pnpm test:e2e:regression:live`(실제 메일·Groq 쿼터)
  * CI의 regression은 `@e2e-mock` 패스만 돈다 — smoke도 `@regression`을 지니므로 이 필터가 빠지면 CI가 live를 끌어온다.
+ *
+ * 태그 사다리는 각 test에 단다(describe 아님): smoke `['@smoke','@regression','@nightly', 모드]` ·
+ * regression `['@regression','@nightly', 모드]` — nightly ⊇ regression ⊇ smoke. E2E에 @nightly를 두는 것은
+ * 하네스 기본 규칙(E2E는 smoke·regression만)에서 벗어난 운영 결정이다. nightly 실행도 `@e2e-mock`으로 걸러
+ * live 전용인 E2E smoke는 nightly 실행 목록에 들어가지 않는다(PR 게이트에서 돈다).
  */
 const isLive = process.env.E2E_MODE === 'live';
 

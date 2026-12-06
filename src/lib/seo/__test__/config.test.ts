@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe('사이트 주소', () => {
-  it('[AC-11.1] 환경변수가 있으면 끝 슬래시를 떼어 쓰고, 없으면 이력서의 공개 주소를 쓴다', { tags: ['regression'] }, async () => {
+  it('[AC-11.1] 환경변수가 있으면 끝 슬래시를 떼어 쓰고, 없으면 이력서의 공개 주소를 쓴다', { tags: ['regression', 'nightly'] }, async () => {
     const preview = await loadConfig({ NEXT_PUBLIC_SITE_URL: 'https://preview.example.test/' });
     expect(preview.SITE_URL).toBe('https://preview.example.test');
 
@@ -28,7 +28,7 @@ describe('사이트 주소', () => {
     expect(fallback.SITE_URL).toBe(profileData.portfolio.replace(/\/$/, ''));
   });
 
-  it('[AC-11.2] absoluteUrl·localizedUrl은 선행 슬래시를 보정하고 로케일 접두사를 붙인다', { tags: ['regression'] }, async () => {
+  it('[AC-11.2] absoluteUrl·localizedUrl은 선행 슬래시를 보정하고 로케일 접두사를 붙인다', { tags: ['regression', 'nightly'] }, async () => {
     const { absoluteUrl, localizedUrl } = await loadConfig({ NEXT_PUBLIC_SITE_URL: 'https://site.example.test' });
     expect(absoluteUrl()).toBe('https://site.example.test/');
     expect(absoluteUrl('career/wadiz')).toBe('https://site.example.test/career/wadiz');
@@ -37,7 +37,7 @@ describe('사이트 주소', () => {
     expect(localizedUrl('en')).toBe('https://site.example.test/en');
   });
 
-  it('[AC-11.3] alternatesFor는 canonical을 그 로케일로, languages를 ko-KR·en-US·x-default(=ko)로 만든다', { tags: ['regression'] }, async () => {
+  it('[AC-11.3] alternatesFor는 canonical을 그 로케일로, languages를 ko-KR·en-US·x-default(=ko)로 만든다', { tags: ['regression', 'nightly'] }, async () => {
     const { alternatesFor } = await loadConfig();
     const languages = { 'ko-KR': '/career/wadiz', 'en-US': '/en/career/wadiz', 'x-default': '/career/wadiz' };
     expect(alternatesFor('ko', '/career/wadiz')).toEqual({ canonical: '/career/wadiz', languages });
@@ -47,7 +47,7 @@ describe('사이트 주소', () => {
 });
 
 describe('검색 콘솔 토큰 · 메타 설명', () => {
-  it('[AC-11.4] google 토큰은 쉼표로 나눠 다듬고 빈 값을 버리며, 미설정이면 기본 토큰을, naver는 env를 우선한다', { tags: ['regression'] }, async () => {
+  it('[AC-11.4] google 토큰은 쉼표로 나눠 다듬고 빈 값을 버리며, 미설정이면 기본 토큰을, naver는 env를 우선한다', { tags: ['regression', 'nightly'] }, async () => {
     const custom = await loadConfig({
       NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ' token-a , ,token-b ',
       NEXT_PUBLIC_NAVER_SITE_VERIFICATION: 'naver-x',
@@ -68,7 +68,7 @@ describe('검색 콘솔 토큰 · 메타 설명', () => {
     expect(cleared.SITE_VERIFICATION.naver).toBe('');
   });
 
-  it('[AC-11.5] 메타 설명은 데이터에서 계산한 연차와 아티클 수를 담는다', { tags: ['regression'] }, async () => {
+  it('[AC-11.5] 메타 설명은 데이터에서 계산한 연차와 아티클 수를 담는다', { tags: ['regression', 'nightly'] }, async () => {
     const { SITE_DESCRIPTION } = await loadConfig();
     expect(SITE_DESCRIPTION.ko).toContain(`${experienceYears}년차`);
     expect(SITE_DESCRIPTION.ko).toContain(`${blogStats.articles}편`);

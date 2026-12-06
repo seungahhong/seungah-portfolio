@@ -40,13 +40,13 @@ function metaOf(article: HTMLElement): Record<string, string> {
 }
 
 describe('CareerDetailView — 라우팅·내비게이션', () => {
-  it('[AC-21.1] 없는 slug면 notFound로 넘긴다', { tags: ['regression'] }, () => {
+  it('[AC-21.1] 없는 slug면 notFound로 넘긴다', { tags: ['regression', 'nightly'] }, () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderDetail('ko', 'no-such-company')).toThrow('NEXT_NOT_FOUND');
     expect(notFound).toHaveBeenCalled();
   });
 
-  it('[AC-21.2] 브레드크럼은 로케일 홈 → 경력 섹션 → 현재 회사 순이고 현재 위치를 표시한다', { tags: ['regression'] }, () => {
+  it('[AC-21.2] 브레드크럼은 로케일 홈 → 경력 섹션 → 현재 회사 순이고 현재 위치를 표시한다', { tags: ['regression', 'nightly'] }, () => {
     renderDetail('en', 'hancom');
     const crumbs = within(screen.getByRole('navigation', { name: t('en', 'career.breadcrumb') }));
 
@@ -56,7 +56,7 @@ describe('CareerDetailView — 라우팅·내비게이션', () => {
     expect(crumbs.getByText(t('en', 'career.companies.hancom.title'))).toHaveAttribute('aria-current', 'page');
   });
 
-  it('[AC-21.6] 다른 경력은 현재 회사를 뺀 모든 회사를 로케일 상세 경로로 링크한다', { tags: ['regression'] }, () => {
+  it('[AC-21.6] 다른 경력은 현재 회사를 뺀 모든 회사를 로케일 상세 경로로 링크한다', { tags: ['regression', 'nightly'] }, () => {
     renderDetail('en', 'osstem');
     const related = within(screen.getByRole('navigation', { name: t('en', 'career.related') }));
     expect(related.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
@@ -66,7 +66,7 @@ describe('CareerDetailView — 라우팅·내비게이션', () => {
 });
 
 describe('CareerDetailView — 본문', () => {
-  it('[AC-21.3] 기술 항목마다 id 앵커·제목·불릿을 보이고 이미지 대체 텍스트는 imageAlts 순서다', { tags: ['smoke', 'regression'] }, () => {
+  it('[AC-21.3] 기술 항목마다 id 앵커·제목·불릿을 보이고 이미지 대체 텍스트는 imageAlts 순서다', { tags: ['smoke', 'regression', 'nightly'] }, () => {
     renderDetail('ko', 'wadiz');
     const wadiz = getCareerDetail('wadiz')!;
 
@@ -86,7 +86,7 @@ describe('CareerDetailView — 본문', () => {
     alts.forEach((alt) => expect(msw.getByAltText(alt)).toBeInTheDocument());
   });
 
-  it('[AC-21.4] 직무명은 로케일 번역, 기술명은 그대로이고 근거 링크는 로케일 블로그 글 또는 외부 주소다', { tags: ['regression'] }, () => {
+  it('[AC-21.4] 직무명은 로케일 번역, 기술명은 그대로이고 근거 링크는 로케일 블로그 글 또는 외부 주소다', { tags: ['regression', 'nightly'] }, () => {
     const wadiz = getCareerDetail('wadiz')!;
     const msw = wadiz.items.find((item) => item.id === 'msw')!;
     const rewardOption = wadiz.works!.find((work) => work.id === 'reward-option')!;
@@ -121,7 +121,7 @@ describe('CareerDetailView — 본문', () => {
     expect(t('ko', 'career.roles.frontend')).not.toBe(t('en', 'career.roles.frontend'));
   });
 
-  it('[AC-21.5] 업무내용 섹션은 works가 있는 회사에만 있다', { tags: ['regression'] }, () => {
+  it('[AC-21.5] 업무내용 섹션은 works가 있는 회사에만 있다', { tags: ['regression', 'nightly'] }, () => {
     const wadiz = renderDetail('ko', 'wadiz');
     expect(screen.getByRole('heading', { level: 2, name: t('ko', 'career.section.work') })).toBeInTheDocument();
     for (const work of getCareerDetail('wadiz')!.works!) {
@@ -134,7 +134,7 @@ describe('CareerDetailView — 본문', () => {
     expect(screen.queryByRole('heading', { level: 2, name: t('ko', 'career.section.work') })).not.toBeInTheDocument();
   });
 
-  it('[AC-21.12] 기술내용은 분류 소제목(개선 → AI) 아래 항목을 묶고, 분류가 없는 회사는 소제목 없이 그린다', { tags: ['regression'] }, () => {
+  it('[AC-21.12] 기술내용은 분류 소제목(개선 → AI) 아래 항목을 묶고, 분류가 없는 회사는 소제목 없이 그린다', { tags: ['regression', 'nightly'] }, () => {
     const technical = () => within(screen.getByRole('region', { name: t('ko', 'career.section.technical') }));
     const headings = (level: number) =>
       technical()
@@ -161,7 +161,7 @@ describe('CareerDetailView — 본문', () => {
     );
   });
 
-  it('[AC-21.13] 업무 카드도 근거 이미지를 imageAlts 순서의 대체 텍스트로 보인다', { tags: ['regression'] }, () => {
+  it('[AC-21.13] 업무 카드도 근거 이미지를 imageAlts 순서의 대체 텍스트로 보인다', { tags: ['regression', 'nightly'] }, () => {
     renderDetail('en', 'wadiz');
     const card = within(workCard('en', 'wadiz', 'supporter-club'));
     const alts = tList('en', 'career.companies.wadiz.works.supporter-club.imageAlts');
@@ -169,7 +169,7 @@ describe('CareerDetailView — 본문', () => {
     alts.forEach((alt) => expect(card.getByAltText(alt)).toBeInTheDocument());
   });
 
-  it('[AC-21.7] 경력 JSON-LD(WebPage·BreadcrumbList·Person)를 본문에 싣는다', { tags: ['regression'] }, () => {
+  it('[AC-21.7] 경력 JSON-LD(WebPage·BreadcrumbList·Person)를 본문에 싣는다', { tags: ['regression', 'nightly'] }, () => {
     // 9 locator 사유: <script>는 접근성 트리에 없다 — role·이름·텍스트로 찾을 수 없다(사다리 1~8 불가).
     // 결합 비용: 구조화 데이터를 script 태그로 싣는 출력 방식에 묶인다(JsonLd.tsx).
     const { container } = renderDetail('en', 'wadiz');

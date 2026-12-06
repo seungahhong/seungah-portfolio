@@ -66,7 +66,7 @@ function renderPage() {
 const VALID: FormValues = { name: '홍길동', email: 'visitor@example.test', message: '포트폴리오 잘 봤습니다. 연락 부탁드려요.' };
 
 describe('/contact 폼 — 클라이언트 검증', () => {
-  it('[AC-7.14] 필수값이 비면 제출이 막히고 서버에 보내지 않는다', { tags: ['regression'] }, async () => {
+  it('[AC-7.14] 필수값이 비면 제출이 막히고 서버에 보내지 않는다', { tags: ['regression', 'nightly'] }, async () => {
     const bodies = respondWith(() => HttpResponse.json(sent200));
     const page = renderPage();
 
@@ -79,7 +79,7 @@ describe('/contact 폼 — 클라이언트 검증', () => {
     expect(bodies).toHaveLength(0);
   });
 
-  it('[AC-7.15] 점 없는 이메일 도메인과 10자 미만 메시지는 해당 오류를 알리고 보내지 않는다', { tags: ['regression'] }, async () => {
+  it('[AC-7.15] 점 없는 이메일 도메인과 10자 미만 메시지는 해당 오류를 알리고 보내지 않는다', { tags: ['regression', 'nightly'] }, async () => {
     const bodies = respondWith(() => HttpResponse.json(sent200));
     const page = renderPage();
 
@@ -102,7 +102,7 @@ describe('/contact 폼 — 클라이언트 검증', () => {
    * KNOWN DEFECT — `it.fails`: 기대(서버와 같은 판정)는 그대로 두고 "현재 실패함"을 기록한다.
    * 페이지가 trim 기준으로 고쳐지면 이 테스트가 빨갛게 바뀐다 → 그때 `.fails`를 지운다.
    */
-  it.fails('[AC-7.18] 공백으로 길이만 채운 메시지는 클라이언트에서 막는다', { tags: ['regression'] }, async () => {
+  it.fails('[AC-7.18] 공백으로 길이만 채운 메시지는 클라이언트에서 막는다', { tags: ['regression', 'nightly'] }, async () => {
     const bodies = respondWith(() =>
       HttpResponse.json({ ok: false, error: 'Message must be at least 10 characters' }, { status: 400 })
     );
@@ -119,7 +119,7 @@ describe('/contact 폼 — 클라이언트 검증', () => {
 });
 
 describe('/contact 폼 — 전송 결과', () => {
-  it('[AC-7.16] 성공하면 전송 중 표시 뒤 성공 안내를 보이고 입력한 값을 보낸 뒤 폼을 비운다', { tags: ['regression'] }, async () => {
+  it('[AC-7.16] 성공하면 전송 중 표시 뒤 성공 안내를 보이고 입력한 값을 보낸 뒤 폼을 비운다', { tags: ['regression', 'nightly'] }, async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
     const bodies = respondWith(async () => {
@@ -141,7 +141,7 @@ describe('/contact 폼 — 전송 결과', () => {
     expect(page.message).toHaveValue('');
   });
 
-  it('[AC-7.17] 서버 실패(500·503)는 실패 안내, 네트워크 오류는 오류 안내를 보이고 입력은 유지한다', { tags: ['regression'] }, async () => {
+  it('[AC-7.17] 서버 실패(500·503)는 실패 안내, 네트워크 오류는 오류 안내를 보이고 입력은 유지한다', { tags: ['regression', 'nightly'] }, async () => {
     const cases = [
       { label: '500', response: () => HttpResponse.json(failed500, { status: 500 }), notice: /실패/ },
       { label: '503', response: () => HttpResponse.json(notConfigured503, { status: 503 }), notice: /실패/ },

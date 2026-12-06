@@ -9,7 +9,7 @@ import { ChatMessage } from '../ChatMessage';
  * 링크 주소는 예약 도메인(example.test) 기대값이다.
  */
 describe('ChatMessage', () => {
-  it('[AC-5.5] 사용자 메시지는 평문으로, 어시스턴트 메시지는 마크다운으로 그리고 링크는 새 탭으로 연다', { tags: ['regression'] }, async () => {
+  it('[AC-5.5] 사용자 메시지는 평문으로, 어시스턴트 메시지는 마크다운으로 그리고 링크는 새 탭으로 연다', { tags: ['regression', 'nightly'] }, async () => {
     const raw = '**굵게** [링크](https://example.test/a)';
     const user = render(<ChatMessage role="user" content={raw} />);
     // 사용자가 쓴 별표·괄호는 그대로 보여야 한다(해석하면 입력이 바뀌어 보인다)
@@ -26,7 +26,7 @@ describe('ChatMessage', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('[AC-5.6] 스트리밍 중인 어시스턴트 메시지에만 진행 표시가 붙는다', { tags: ['regression'] }, async () => {
+  it('[AC-5.6] 스트리밍 중인 어시스턴트 메시지에만 진행 표시가 붙는다', { tags: ['regression', 'nightly'] }, async () => {
     // 9 locator 사유: 진행 표시는 장식용 span 3개뿐이라 role·접근성 이름·텍스트가 없다(사다리 1~8 불가).
     // 결합 비용: Tailwind 애니메이션 클래스(구현 세부)에 묶인다 — 클래스명을 바꾸면 이 테스트도 고쳐야 한다.
     const dots = (container: HTMLElement) => container.querySelectorAll('.animate-bounce').length;

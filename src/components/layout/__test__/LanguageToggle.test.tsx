@@ -24,7 +24,7 @@ function toggleAt(locale: Locale, pathname: string) {
 }
 
 describe('LanguageToggle', () => {
-  it('[AC-3.7] 같은 문서의 영어 URL로 가는 링크이고 hrefLang·lang이 en이다', { tags: ['regression'] }, () => {
+  it('[AC-3.7] 같은 문서의 영어 URL로 가는 링크이고 hrefLang·lang이 en이다', { tags: ['regression', 'nightly'] }, () => {
     const { link } = toggleAt('ko', '/career/wadiz');
     expect(link).toHaveAttribute('href', '/en/career/wadiz');
     // 상태 토글이 아니라 링크여야 크롤러가 언어 쌍을 따라간다(references/i18n.md)
@@ -33,7 +33,7 @@ describe('LanguageToggle', () => {
     expect(link).toHaveTextContent(t('ko', 'lang.toggle'));
   });
 
-  it('[AC-3.8] 영어 페이지에서는 같은 문서의 한국어 URL로 간다', { tags: ['regression'] }, () => {
+  it('[AC-3.8] 영어 페이지에서는 같은 문서의 한국어 URL로 간다', { tags: ['regression', 'nightly'] }, () => {
     const home = toggleAt('en', '/en');
     expect(home.link).toHaveAttribute('href', '/');
     expect(home.link).toHaveAttribute('hreflang', 'ko');

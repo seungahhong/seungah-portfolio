@@ -1,0 +1,57 @@
+name: test-nightly
+
+# 매일 새벽 2시(KST) — nightly 전량. merge-blocking이 아니라 리포트다.
+#
+# 포함 관계는 nightly ⊇ regression ⊇ smoke이고, 각 it/test의 태그 배열로 표현한다(스위트별 파일 없음):
+#   - unit/integration: 'nightly' 태그 전량 = regression 전부 + 매 실행 시드가 바뀌는 fuzz — test:nightly
+#   - E2E: '@nightly' ∧ '@e2e-mock' — test:e2e:nightly. E2E에 @nightly를 두는 것은 하네스 기본 규칙
+#          (E2E는 smoke·regression만)에서 벗어난 운영 결정이다. live 전용인 E2E smoke는 PR 게이트에서 돈다.
+#   - live 호출 금지: 시크릿을 넣지 않고 @e2e-live는 돌리지 않는다(실제 메일·Groq 쿼터 — 수동 on-demand 전용).
+
+on:
+  schedule:
+    # GitHub cron은 UTC다. 17:00 UTC = 02:00 KST(다음 날).
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: test-nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  nightly-unit:
+    name: nightly (unit/integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: ./.github/actions/setup
+      - run: pnpm test:nightly
+
+  nightly-e2e:
+    name: nightly (e2e-mock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROQ_API_KEY: ''
+      GMAIL_USER: ''
+      GMAIL_PASS: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+      - run: pnpm test:e2e:nightly
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-e2e-results
+          path: test-results/
+          retention-days: 14

@@ -52,7 +52,7 @@ function renderShell({ context = 'ko', server: serverLocale = 'ko' }: { context?
 }
 
 describe('TabContentWrapper', () => {
-  it('[AC-1.5] 두 패널은 항상 DOM에 있고 비활성 패널만 hidden으로 감춘다', { tags: ['regression'] }, async () => {
+  it('[AC-1.5] 두 패널은 항상 DOM에 있고 비활성 패널만 hidden으로 감춘다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const { chatTab, portfolioPanel, chatPanel } = renderShell();
 
@@ -66,7 +66,7 @@ describe('TabContentWrapper', () => {
     expect(screen.getByText('포트폴리오 본문')).toBeInTheDocument();
   });
 
-  it('[AC-1.6] 탭을 오가도 챗 대화가 보존된다', { tags: ['regression'] }, async () => {
+  it('[AC-1.6] 탭을 오가도 챗 대화가 보존된다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const { chatTab, portfolioTab } = renderShell();
 
@@ -80,7 +80,7 @@ describe('TabContentWrapper', () => {
     expect(screen.getByText('포트폴리오 도우미 응답입니다')).toBeInTheDocument();
   });
 
-  it('[AC-1.7] 챗 탭은 컨텍스트가 아니라 서버가 정한 로케일로 그려진다', { tags: ['regression'] }, () => {
+  it('[AC-1.7] 챗 탭은 컨텍스트가 아니라 서버가 정한 로케일로 그려진다', { tags: ['regression', 'nightly'] }, () => {
     renderShell({ context: 'ko', server: 'en' });
     expect(screen.getByRole('heading', { name: t('en', 'chat.tab.welcomeTitle') })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })).not.toBeInTheDocument();

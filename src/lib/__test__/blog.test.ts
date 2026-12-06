@@ -8,7 +8,7 @@ import { blogHomeUrl, blogPostUrl } from '../blog';
 const BLOG = 'https://seungahhong.github.io';
 
 describe('기술블로그 URL', () => {
-  it('[AC-10.1] 홈·글 주소를 로케일 접두사로 조립하고 기본 로케일은 ko다', { tags: ['regression'] }, () => {
+  it('[AC-10.1] 홈·글 주소를 로케일 접두사로 조립하고 기본 로케일은 ko다', { tags: ['regression', 'nightly'] }, () => {
     expect(blogHomeUrl()).toBe(`${BLOG}/ko/`);
     expect(blogHomeUrl('en')).toBe(`${BLOG}/en/`);
     expect(blogPostUrl('ko', '2022-07-25-msw')).toBe(`${BLOG}/ko/posts/2022-07-25-msw/`);

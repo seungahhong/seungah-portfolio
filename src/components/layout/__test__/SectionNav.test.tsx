@@ -67,7 +67,7 @@ function renderNav(locale: Locale = 'ko') {
 }
 
 describe('SectionNav — 링크', () => {
-  it('[AC-6.6] 목차 링크는 SECTIONS 순서이고 href는 로케일 섹션 주소다', { tags: ['regression'] }, () => {
+  it('[AC-6.6] 목차 링크는 SECTIONS 순서이고 href는 로케일 섹션 주소다', { tags: ['regression', 'nightly'] }, () => {
     for (const locale of ['ko', 'en'] as const) {
       const { nav, unmount } = renderNav(locale);
       const links = within(nav).getAllByRole('link');
@@ -77,7 +77,7 @@ describe('SectionNav — 링크', () => {
     }
   });
 
-  it('[AC-6.7] 일반 클릭은 history만 바꾸고 섹션으로 스크롤·포커스하며, 동작 줄이기 설정이면 즉시 이동한다', { tags: ['regression'] }, async () => {
+  it('[AC-6.7] 일반 클릭은 history만 바꾸고 섹션으로 스크롤·포커스하며, 동작 줄이기 설정이면 즉시 이동한다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const pushState = vi.spyOn(window.history, 'pushState');
     const { link } = renderNav();
@@ -95,7 +95,7 @@ describe('SectionNav — 링크', () => {
     expect(scrolled.at(-1)).toEqual({ id: 'faq', options: { behavior: 'auto', block: 'start' } });
   });
 
-  it('[AC-6.8] 수정키 클릭은 막지 않고 브라우저 기본 동작(새 탭 열기)에 맡긴다', { tags: ['regression'] }, () => {
+  it('[AC-6.8] 수정키 클릭은 막지 않고 브라우저 기본 동작(새 탭 열기)에 맡긴다', { tags: ['regression', 'nightly'] }, () => {
     const pushState = vi.spyOn(window.history, 'pushState');
     const { link } = renderNav();
     // jsdom의 링크 이동을 끄되, 컴포넌트가 막았는지는 그 전에 기록한다(React 핸들러가 먼저 돈다)
@@ -118,7 +118,7 @@ describe('SectionNav — 링크', () => {
 });
 
 describe('SectionNav — URL·스크롤 위치', () => {
-  it('[AC-6.9] 진입·popstate 시 ?tab=<섹션>으로 스크롤하고 chat이나 모르는 값은 무시한다', { tags: ['regression'] }, () => {
+  it('[AC-6.9] 진입·popstate 시 ?tab=<섹션>으로 스크롤하고 chat이나 모르는 값은 무시한다', { tags: ['regression', 'nightly'] }, () => {
     window.history.replaceState(null, '', '/?tab=faq');
     renderNav();
     expect(scrolled.map((entry) => entry.id)).toEqual(['faq']);
@@ -138,7 +138,7 @@ describe('SectionNav — URL·스크롤 위치', () => {
     expect(scrolled.map((entry) => entry.id)).toEqual(['faq', 'study']);
   });
 
-  it('[AC-6.10] 화면에 들어온 섹션 중 가장 위쪽이 현재 항목(aria-current)이 된다', { tags: ['regression'] }, () => {
+  it('[AC-6.10] 화면에 들어온 섹션 중 가장 위쪽이 현재 항목(aria-current)이 된다', { tags: ['regression', 'nightly'] }, () => {
     const { link } = renderNav();
     expect(link('about')).toHaveAttribute('aria-current', 'true');
 

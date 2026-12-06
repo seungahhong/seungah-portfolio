@@ -12,7 +12,7 @@ const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DISPLAY_MONTH = /^\d{4}\.(0[1-9]|1[0-2])$/;
 
 describe('경력 식별자', () => {
-  it('[AC-9.3] slug와 회사 안 항목·업무 id는 겹치지 않고, getCareerDetail은 slug로 회사를 찾는다', { tags: ['regression'] }, () => {
+  it('[AC-9.3] slug와 회사 안 항목·업무 id는 겹치지 않고, getCareerDetail은 slug로 회사를 찾는다', { tags: ['regression', 'nightly'] }, () => {
     // slug는 라우트(/career/{slug})이자 i18n 키다
     expect(new Set(careerSlugs).size).toBe(careerSlugs.length);
     expect(careerSlugs).toHaveLength(careers.length);
@@ -29,7 +29,7 @@ describe('경력 식별자', () => {
 });
 
 describe('구조화 데이터용 날짜', () => {
-  it('[AC-9.4] 경력·발표의 ISO 날짜는 YYYY-MM이고 시작이 종료보다 늦지 않다', { tags: ['regression'] }, () => {
+  it('[AC-9.4] 경력·발표의 ISO 날짜는 YYYY-MM이고 시작이 종료보다 늦지 않다', { tags: ['regression', 'nightly'] }, () => {
     for (const company of careers) {
       expect(company.startDate, company.slug).toMatch(ISO_MONTH);
       if (company.endDate) {
@@ -43,7 +43,7 @@ describe('구조화 데이터용 날짜', () => {
     }
   });
 
-  it('[AC-9.5] 화면의 기간 문자열은 ISO 시작·종료와 같은 달을 가리킨다', { tags: ['regression'] }, () => {
+  it('[AC-9.5] 화면의 기간 문자열은 ISO 시작·종료와 같은 달을 가리킨다', { tags: ['regression', 'nightly'] }, () => {
     const now = new Date();
     const currentMonth = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}`;
 
@@ -58,7 +58,7 @@ describe('구조화 데이터용 날짜', () => {
 });
 
 describe('블로그 근거 저장 규칙', () => {
-  it('[AC-9.6] 기술블로그 근거는 절대 URL이 아니라 blogSlug로만 저장한다', { tags: ['regression'] }, () => {
+  it('[AC-9.6] 기술블로그 근거는 절대 URL이 아니라 blogSlug로만 저장한다', { tags: ['regression', 'nightly'] }, () => {
     const absoluteLinks = [
       ...careers.flatMap((company) => company.items.map((item) => item.link)),
       ...careers.flatMap((company) => (company.works ?? []).map((work) => work.link)),
@@ -103,14 +103,14 @@ function isLatestFirst(periods: string[]): boolean {
 describe('와디즈 기술내용·업무내용 구성', () => {
   const wadiz = getCareerDetail('wadiz')!;
 
-  it('[AC-9.7] 기술내용과 업무내용은 각각 6건을 넘지 않는다', { tags: ['regression'] }, () => {
+  it('[AC-9.7] 기술내용과 업무내용은 각각 6건을 넘지 않는다', { tags: ['regression', 'nightly'] }, () => {
     expect(wadiz.items.length).toBeGreaterThan(0);
     expect(wadiz.items.length).toBeLessThanOrEqual(6);
     expect(wadiz.works?.length ?? 0).toBeGreaterThan(0);
     expect(wadiz.works!.length).toBeLessThanOrEqual(6);
   });
 
-  it('[AC-9.8] 기술내용은 개선 → AI 순으로 묶이고 각 묶음과 업무내용은 최신순이다', { tags: ['regression'] }, () => {
+  it('[AC-9.8] 기술내용은 개선 → AI 순으로 묶이고 각 묶음과 업무내용은 최신순이다', { tags: ['regression', 'nightly'] }, () => {
     // 분류는 회사 안에서 전부 붙이거나 전부 생략한다 — 일부만 붙으면 화면이 나머지를 맨 뒤로 밀어낸다
     for (const company of careers) {
       const tagged = company.items.filter((item) => item.category).length;

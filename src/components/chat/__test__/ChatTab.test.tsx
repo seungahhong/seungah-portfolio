@@ -36,7 +36,7 @@ function renderTab() {
 }
 
 describe('ChatTab', () => {
-  it('[AC-5.14] 챗을 쓸 수 없으면 비활성 안내를 띄우고 입력을 막는다', { tags: ['regression'] }, async () => {
+  it('[AC-5.14] 챗을 쓸 수 없으면 비활성 안내를 띄우고 입력을 막는다', { tags: ['regression', 'nightly'] }, async () => {
     server.use(http.get(CHAT, () => HttpResponse.json(unavailable)));
     const off = renderTab();
     expect(await screen.findByText(t('ko', 'chat.unavailable'))).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe('ChatTab', () => {
     expect(screen.getByRole('textbox')).toBeEnabled();
   });
 
-  it('[AC-5.15] 추천 질문을 누르면 대화가 시작되고 응답이 나타난다', { tags: ['regression'] }, async () => {
+  it('[AC-5.15] 추천 질문을 누르면 대화가 시작되고 응답이 나타난다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     server.use(http.get(CHAT, () => HttpResponse.json(available)), reply('안녕하세요, 포트폴리오 도우미입니다.'));
     renderTab();
@@ -71,7 +71,7 @@ describe('ChatTab', () => {
     expect(screen.queryByRole('heading', { name: t('ko', 'chat.tab.welcomeTitle') })).not.toBeInTheDocument();
   });
 
-  it('[AC-5.16] 응답이 끝나면 직전 질문의 키워드에 맞는 경력 카드를 붙인다', { tags: ['regression'] }, async () => {
+  it('[AC-5.16] 응답이 끝나면 직전 질문의 키워드에 맞는 경력 카드를 붙인다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     server.use(http.get(CHAT, () => HttpResponse.json(available)), reply('와디즈에서는 프론트엔드를 맡았습니다.'));
     renderTab();

@@ -1,0 +1,82 @@
+name: test-pr
+
+# main으로 들어오는 PR 게이트 — verify → (sanity · E2E smoke).
+#   1) verify: lint·typecheck·build(가드 선행)·verify:runtime — 산출물이 성립하는지 먼저 본다.
+#   2) verify가 통과해야 테스트가 돈다(needs). 빌드가 깨진 PR에 테스트 러너 시간을 쓰지 않는다.
+# PR의 E2E는 smoke만 돈다 — 변경 매핑 mock E2E(sanity-e2e)는 두지 않는다. @e2e-mock regression은 머지·nightly가 돈다.
+#
+# 시크릿을 넣지 않는다. 자격증명 0으로 전부 통과하는 것이 이 저장소의 self-contained 정의다
+# (docs/decisions/0005-env-gated-degradation.md).
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: test-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ── verify — blocking, 테스트의 선행 조건 ────────────────────────────────────
+  # 단위 테스트(jsdom)로는 원리상 안 보이는 산출물 결함을 본다 — 정적 본문 공백(V1)·메타데이터 상속(V5)·
+  # 404 연결(V7)·끊긴 앵커(V4). lint도 PR에서는 여기서만 돈다(pre-commit은 --no-verify로 우회 가능).
+  # `next build`를 직접 부르지 않고 항상 pnpm verify를 부른다 — prebuild 게이트를 우회하지 않기 위해서다.
+  # V8이 자격증명 0의 축소 계약을 단정하므로 시크릿을 넣지 않는다.
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm verify
+
+  # ── sanity: 변경 파일의 1:1 unit/integration 테스트 — blocking ─────────────────
+  # 변경된 구현 파일 dir/Foo.tsx → dir/__test__/Foo.test.{ts,tsx}, 변경된 테스트 파일 → 그 파일 자신만 돈다.
+  # 역참조 확장은 하지 않는다(운영 결정) — 공용 모듈·i18n JSON의 파급은 머지 시점 regression 전량(test-merge.yml)이 본다.
+  # base를 못 정하거나 테스트 인프라(vitest 설정·setup·__test__/ 헬퍼·fixture)가 바뀌면 좁히지 않고 regression 전량으로 넓힌다.
+  # sanity는 태그가 아니라 선택이다 — 코드에 @sanity를 심지 않는다. regression 멤버만 고른다 — nightly 전용 fuzz는 빠진다.
+  # 선택 로직: .github/scripts/sanity-changed.sh (로컬에서도 pnpm test:sanity:changed로 같은 것을 돈다)
+  sanity:
+    name: sanity (1:1 unit/integration)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # three-dot diff는 base와 HEAD의 merge-base가 필요하다. 얕은 클론이면 diff가 실패하고
+          # 스크립트가 regression 전량으로 넓힌다 — 안전하지만 선택 레인의 의미가 사라진다.
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # base는 스크립트가 GITHUB_BASE_REF(→ origin/main)에서 읽는다. 추측하지 않는다.
+      - run: bash .github/scripts/sanity-changed.sh
+
+  # ── E2E smoke — blocking ──────────────────────────────────────────────────────
+  # @smoke + @e2e-live 스펙. smoke 스펙은 /api/*를 호출하지 않는 reachability 확인(홈 탭 전환·언어 전환)이라
+  # 가로채지 않는 live 모드로 돌아도 외부 호출이 생기지 않는다.
+  # 자격증명은 명시적으로 비운다 — 조직/저장소 단위 env가 생겨도 실제 Groq·Gmail로 나가지 않게 한다.
+  e2e-smoke:
+    name: e2e smoke
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GROQ_API_KEY: ''
+      GMAIL_USER: ''
+      GMAIL_PASS: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+      - run: pnpm test:e2e:smoke:live
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-results
+          path: test-results/
+          retention-days: 7

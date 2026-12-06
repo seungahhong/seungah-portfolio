@@ -19,7 +19,7 @@ function renderCard(locale: Locale) {
 }
 
 describe('ProfileResponseCard', () => {
-  it('[AC-5.46] 로케일 역할을 보이고, GitHub·블로그 링크는 새 탭에서 noopener로 연다', { tags: ['regression'] }, () => {
+  it('[AC-5.46] 로케일 역할을 보이고, GitHub·블로그 링크는 새 탭에서 noopener로 연다', { tags: ['regression', 'nightly'] }, () => {
     for (const locale of ['ko', 'en'] as const) {
       const view = renderCard(locale);
 
@@ -40,7 +40,7 @@ describe('ProfileResponseCard', () => {
    * KNOWN DEFECT — `it.fails`: 기대(로케일 블로그 홈)는 그대로 두고 "현재 실패함"을 기록한다.
    * 카드가 blogHomeUrl(locale)을 쓰도록 고쳐지면 이 테스트가 빨갛게 바뀐다 → 그때 `.fails`를 지운다.
    */
-  it.fails('[AC-5.47] 블로그 링크는 화면 로케일의 블로그 홈으로 간다', { tags: ['regression'] }, () => {
+  it.fails('[AC-5.47] 블로그 링크는 화면 로케일의 블로그 홈으로 간다', { tags: ['regression', 'nightly'] }, () => {
     for (const locale of ['ko', 'en'] as const) {
       const view = renderCard(locale);
 
