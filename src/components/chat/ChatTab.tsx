@@ -26,10 +26,20 @@ export function ChatTab({ locale }: ChatTabProps) {
   const [available, setAvailable] = useState<boolean | null>(null);
 
   useEffect(() => {
+    // 응답이 언마운트 뒤에 도착하면 state를 바꾸지 않는다 — 테스트에서는 환경 정리 후 setState가
+    // `window is not defined`로 터져 결과가 타이밍에 따라 갈렸다.
+    let active = true;
     fetch('/api/chat')
       .then(res => res.json())
-      .then(data => setAvailable(data.available === true))
-      .catch(() => setAvailable(false));
+      .then(data => {
+        if (active) setAvailable(data.available === true);
+      })
+      .catch(() => {
+        if (active) setAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
