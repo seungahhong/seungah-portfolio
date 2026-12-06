@@ -25,10 +25,10 @@
     "test:regression:unit": "vitest run --tagsFilter=regression",
     "test:e2e:regression": "playwright test --grep \"(?=.*@regression)(?=.*@e2e-mock)\"",
     "test:nightly": "vitest run --tagsFilter=nightly",
+    "test:e2e:nightly": "playwright test --grep \"(?=.*@nightly)(?=.*@e2e-mock)\"",
     "test:e2e:smoke:live": "E2E_MODE=live playwright test --grep \"(?=.*@smoke)(?=.*@e2e-live)\"",
     "test:e2e:regression:live": "E2E_MODE=live playwright test --grep \"(?=.*@regression)(?=.*@e2e-live)\"",
-    "test:sanity:changed": "node scripts/sanity-select.mjs --vitest",
-    "test:sanity:e2e": "node scripts/sanity-select.mjs --e2e",
+    "test:sanity:changed": "bash .github/scripts/sanity-changed.sh",
     "prepare": "husky"
   },
   "dependencies": {

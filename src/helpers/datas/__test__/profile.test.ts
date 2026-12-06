@@ -23,12 +23,12 @@ afterEach(() => {
 });
 
 describe('경력 연차 (experienceYears)', () => {
-  it('[AC-9.1] 재직 중인 회사는 현재 시점까지 센다 — 2026-11 기준 15년', { tags: ['regression'] }, async () => {
+  it('[AC-9.1] 재직 중인 회사는 현재 시점까지 센다 — 2026-11 기준 15년', { tags: ['regression', 'nightly'] }, async () => {
     // 와디즈 72개월 + 47 + 44 + 23 = 186개월 = 15.5년 → 15
     expect(await experienceYearsAt('2026-11-15T12:00:00')).toBe(15);
   });
 
-  it('[AC-9.2] 회사 사이 공백 기간을 빼고 내림한다 — 2026-04 기준 14년', { tags: ['regression'] }, async () => {
+  it('[AC-9.2] 회사 사이 공백 기간을 빼고 내림한다 — 2026-04 기준 14년', { tags: ['regression', 'nightly'] }, async () => {
     // 와디즈 65개월 + 47 + 44 + 23 = 179개월 = 14.9년 → 14
     // 공백을 포함해 첫 입사(2010-06)부터 세면 190개월 = 15년이 되어 구분된다
     expect(await experienceYearsAt('2026-04-15T12:00:00')).toBe(14);

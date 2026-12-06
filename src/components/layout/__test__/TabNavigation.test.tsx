@@ -36,7 +36,7 @@ const expectActive = (active: HTMLElement, inactive: HTMLElement) => {
 };
 
 describe('TabNavigation', () => {
-  it('[AC-1.1] 탭은 포트폴리오→AI 채팅 순이고 활성 탭만 선택·포커스 가능하다', { tags: ['regression'] }, () => {
+  it('[AC-1.1] 탭은 포트폴리오→AI 채팅 순이고 활성 탭만 선택·포커스 가능하다', { tags: ['regression', 'nightly'] }, () => {
     const { portfolio, chat } = renderTabs();
 
     expect(screen.getByRole('tablist', { name: t('ko', 'nav.tablist') })).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('TabNavigation', () => {
     expect(chat).toHaveAttribute('aria-controls', 'tabpanel-chat');
   });
 
-  it('[AC-1.2] 탭을 누르면 그 탭이 활성화된다', { tags: ['smoke', 'regression'] }, async () => {
+  it('[AC-1.2] 탭을 누르면 그 탭이 활성화된다', { tags: ['smoke', 'regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const { portfolio, chat } = renderTabs();
 
@@ -57,7 +57,7 @@ describe('TabNavigation', () => {
     expectActive(portfolio, chat);
   });
 
-  it('[AC-1.3] 방향키는 다음·이전 탭으로 순환 이동하고 포커스도 옮긴다', { tags: ['regression'] }, async () => {
+  it('[AC-1.3] 방향키는 다음·이전 탭으로 순환 이동하고 포커스도 옮긴다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const { portfolio, chat } = renderTabs();
     portfolio.focus();
@@ -80,7 +80,7 @@ describe('TabNavigation', () => {
     expectActive(portfolio, chat);
   });
 
-  it('[AC-1.12] 탭은 크롤러가 따라갈 수 있는 링크(a[href])이고 로케일 홈·?tab=chat을 가리킨다', { tags: ['smoke', 'regression'] }, () => {
+  it('[AC-1.12] 탭은 크롤러가 따라갈 수 있는 링크(a[href])이고 로케일 홈·?tab=chat을 가리킨다', { tags: ['smoke', 'regression', 'nightly'] }, () => {
     const { portfolio, chat } = renderTabs();
 
     // <button>은 Googlebot이 링크로 따라가지 않는다 — 챗 진입점이 정적 HTML에서 사라진다
@@ -90,7 +90,7 @@ describe('TabNavigation', () => {
     expect(chat).toHaveAttribute('href', '/?tab=chat');
   });
 
-  it('[AC-1.13] 탭 클릭은 페이지를 이동하지 않고, 수정자 키 클릭은 브라우저 기본 동작(새 탭)에 맡긴다', { tags: ['regression'] }, () => {
+  it('[AC-1.13] 탭 클릭은 페이지를 이동하지 않고, 수정자 키 클릭은 브라우저 기본 동작(새 탭)에 맡긴다', { tags: ['regression', 'nightly'] }, () => {
     const { portfolio, chat } = renderTabs();
 
     const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
@@ -107,7 +107,7 @@ describe('TabNavigation', () => {
     expect(withMeta.defaultPrevented).toBe(false);
   });
 
-  it('[AC-1.4] Home·End는 첫·마지막 탭으로 이동한다', { tags: ['regression'] }, async () => {
+  it('[AC-1.4] Home·End는 첫·마지막 탭으로 이동한다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const { portfolio, chat } = renderTabs();
     portfolio.focus();

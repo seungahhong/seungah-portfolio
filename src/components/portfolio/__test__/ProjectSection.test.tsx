@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('ProjectSection', () => {
-  it('[AC-18.1] 블로그 프로젝트는 로케일 블로그 홈·로케일 이미지로, 나머지는 데이터 URL로 방문 링크하고 저장소를 연다', { tags: ['regression'] }, () => {
+  it('[AC-18.1] 블로그 프로젝트는 로케일 블로그 홈·로케일 이미지로, 나머지는 데이터 URL로 방문 링크하고 저장소를 연다', { tags: ['regression', 'nightly'] }, () => {
     render(<ProjectSection locale="en" />);
 
     const blog = cardOf('en', 'blog');
@@ -46,7 +46,7 @@ describe('ProjectSection', () => {
     }
   });
 
-  it('[AC-18.2] 발표는 blogSlug면 로케일 블로그 글, 아니면 외부 URL로 보기 링크하고 시리즈는 글 목록과 편수를 보인다', { tags: ['regression'] }, () => {
+  it('[AC-18.2] 발표는 blogSlug면 로케일 블로그 글, 아니면 외부 URL로 보기 링크하고 시리즈는 글 목록과 편수를 보인다', { tags: ['regression', 'nightly'] }, () => {
     render(<ProjectSection locale="ko" />);
 
     for (const presentation of presentations) {
@@ -72,7 +72,7 @@ describe('ProjectSection', () => {
    * ⚠️ 결함 의심 #3 — ProjectSection은 `stagger-${i + 2}`를 clamp하지 않는다(CLAUDE.md "인덱스는 반드시 clamp").
    * KNOWN DEFECT — `it.fails`(실측: 발표 7개 → max 8). `Math.min(i + 2, 6)`으로 고쳐지면 빨갛게 바뀐다 → `.fails`를 지운다.
    */
-  it.fails('[AC-18.3] 카드 stagger 클래스는 항목 수가 늘어도 1~6 안이다', { tags: ['regression'] }, async () => {
+  it.fails('[AC-18.3] 카드 stagger 클래스는 항목 수가 늘어도 1~6 안이다', { tags: ['regression', 'nightly'] }, async () => {
     vi.resetModules();
     vi.doMock('@/helpers', async (importOriginal) => {
       const actual = await importOriginal<typeof import('@/helpers')>();

@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe('CareerSection', () => {
-  it('[AC-17.4] 부제는 데이터의 연차·회사 수를 담고 회사 카드를 표시 순서대로 보인다', { tags: ['regression'] }, () => {
+  it('[AC-17.4] 부제는 데이터의 연차·회사 수를 담고 회사 카드를 표시 순서대로 보인다', { tags: ['regression', 'nightly'] }, () => {
     render(<CareerSection locale="ko" />);
     const region = screen.getByRole('region', { name: t('ko', 'career.title') });
     expect(region).toHaveAttribute('id', 'career');
@@ -34,7 +34,7 @@ describe('CareerSection', () => {
    * KNOWN DEFECT — `it.fails`: 기대는 그대로 두고 "현재 실패함"을 기록한다(실측: 7개 회사 → max 8).
    * `Math.min(i + 2, 6)`으로 고쳐지면 이 테스트가 빨갛게 바뀐다 → 그때 `.fails`를 지운다.
    */
-  it.fails('[AC-17.5] 카드 stagger 클래스는 회사 수가 늘어도 1~6 안이다', { tags: ['regression'] }, async () => {
+  it.fails('[AC-17.5] 카드 stagger 클래스는 회사 수가 늘어도 1~6 안이다', { tags: ['regression', 'nightly'] }, async () => {
     vi.resetModules();
     vi.doMock('@/helpers', async (importOriginal) => {
       const actual = await importOriginal<typeof import('@/helpers')>();

@@ -10,7 +10,7 @@ import { generateStaticParams, dynamicParams, generateMetadata } from '../page';
 const slugs = careers.map((career) => career.slug);
 
 describe('경력 상세 라우트 (ko)', () => {
-  it('[AC-21.8] 모든 회사의 상세 페이지를 정적 생성하고 없는 slug는 만들지 않는다', { tags: ['smoke', 'regression'] }, () => {
+  it('[AC-21.8] 모든 회사의 상세 페이지를 정적 생성하고 없는 slug는 만들지 않는다', { tags: ['smoke', 'regression', 'nightly'] }, () => {
     const generated = generateStaticParams().map((params) => params.slug);
 
     expect([...generated].sort()).toEqual([...slugs].sort());
@@ -19,7 +19,7 @@ describe('경력 상세 라우트 (ko)', () => {
     expect(dynamicParams).toBe(false);
   });
 
-  it('[AC-21.9] 메타데이터는 한국어 상세 주소를 canonical로, 영어 짝을 hreflang으로 낸다', { tags: ['regression'] }, async () => {
+  it('[AC-21.9] 메타데이터는 한국어 상세 주소를 canonical로, 영어 짝을 hreflang으로 낸다', { tags: ['regression', 'nightly'] }, async () => {
     for (const slug of slugs) {
       const metadata = await generateMetadata({ params: Promise.resolve({ slug }) });
 

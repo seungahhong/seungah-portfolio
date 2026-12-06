@@ -16,7 +16,7 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('HomeShell', () => {
-  it('[AC-12.10] 홈 JSON-LD는 탭 패널 밖에 있어 어느 탭이 활성이든 노출된다', { tags: ['regression'] }, async () => {
+  it('[AC-12.10] 홈 JSON-LD는 탭 패널 밖에 있어 어느 탭이 활성이든 노출된다', { tags: ['regression', 'nightly'] }, async () => {
     // 9 locator 사유: <script>는 접근성 트리에 없다(사다리 1~8 불가). 결합 비용: script 태그 출력 방식에 묶인다.
     const { container } = render(
       <I18nProvider locale="ko">

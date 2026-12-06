@@ -47,7 +47,7 @@ function renderHeader(locale: Locale, pathname: string) {
 }
 
 describe('SiteHeader', () => {
-  it('[AC-22.1] 홈에서는 탭 목록을, 상세 페이지에서는 로케일 홈으로 가는 돌아가기 링크를 보인다', { tags: ['regression'] }, () => {
+  it('[AC-22.1] 홈에서는 탭 목록을, 상세 페이지에서는 로케일 홈으로 가는 돌아가기 링크를 보인다', { tags: ['regression', 'nightly'] }, () => {
     for (const [locale, home] of [['ko', '/'], ['en', '/en']] as const) {
       const homeView = renderHeader(locale, home);
       expect(screen.getByRole('tablist')).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('SiteHeader', () => {
     }
   });
 
-  it('[AC-22.2] 섹션 목차는 홈의 포트폴리오 탭에서만 보이고 챗 탭으로 바꾸면 사라진다', { tags: ['regression'] }, async () => {
+  it('[AC-22.2] 섹션 목차는 홈의 포트폴리오 탭에서만 보이고 챗 탭으로 바꾸면 사라진다', { tags: ['regression', 'nightly'] }, async () => {
     const user = userEvent.setup();
     const sections = { name: t('ko', 'nav.sections') };
 
@@ -75,7 +75,7 @@ describe('SiteHeader', () => {
     expect(screen.queryByRole('navigation', sections)).not.toBeInTheDocument();
   });
 
-  it('[AC-22.3] 첫 링크는 본문(#main-content)으로 건너뛰는 스킵 링크다', { tags: ['regression'] }, () => {
+  it('[AC-22.3] 첫 링크는 본문(#main-content)으로 건너뛰는 스킵 링크다', { tags: ['regression', 'nightly'] }, () => {
     renderHeader('en', '/en');
     const [first] = screen.getAllByRole('link');
     expect(first).toHaveAccessibleName(t('en', 'nav.skipToContent'));

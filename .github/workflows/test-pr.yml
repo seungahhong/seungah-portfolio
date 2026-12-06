@@ -1,6 +1,7 @@
 name: test-pr
 
-# main으로 들어오는 PR 게이트 — sanity(변경-스코프 선택) + E2E smoke.
+# main으로 들어오는 PR 게이트 — sanity(변경 파일의 1:1 unit/integration 테스트) + E2E smoke.
+# PR의 E2E는 smoke만 돈다 — 변경 매핑 mock E2E(sanity-e2e)는 두지 않는다. @e2e-mock regression은 머지·nightly가 돈다.
 #
 # 시크릿을 넣지 않는다. 자격증명 0으로 전부 통과하는 것이 이 저장소의 self-contained 정의다
 # (docs/decisions/0005-env-gated-degradation.md). lint·typecheck·build·verify:runtime은 verify.yml이 맡는다.
@@ -17,49 +18,25 @@ permissions:
   contents: read
 
 jobs:
-  # ── sanity: unit/integration — blocking ───────────────────────────────────────
-  # test-layering-harness methodology-sanity 카드:
-  #   1) 변경 파일   = git diff origin/<base>...HEAD (three-dot)
-  #   2) 역참조 확장 = vitest related (러너 네이티브 임포트 그래프)
-  #   실패하면 좁히지 않고 넓히는 방향으로만 폴백한다(scripts/sanity-select.mjs).
-  # sanity는 태그가 아니라 선택이다 — 코드에 @sanity를 심지 않는다. @nightly(fuzz)는 선택에서 뺀다.
+  # ── sanity: 변경 파일의 1:1 unit/integration 테스트 — blocking ─────────────────
+  # 변경된 구현 파일 dir/Foo.tsx → dir/__test__/Foo.test.{ts,tsx}, 변경된 테스트 파일 → 그 파일 자신만 돈다.
+  # 역참조 확장은 하지 않는다(운영 결정) — 공용 모듈·i18n JSON의 파급은 머지 시점 regression 전량(test-merge.yml)이 본다.
+  # base를 못 정하거나 테스트 인프라(vitest 설정·setup·__test__/ 헬퍼·fixture)가 바뀌면 좁히지 않고 regression 전량으로 넓힌다.
+  # sanity는 태그가 아니라 선택이다 — 코드에 @sanity를 심지 않는다. regression 멤버만 고른다 — nightly 전용 fuzz는 빠진다.
+  # 선택 로직: .github/scripts/sanity-changed.sh (로컬에서도 pnpm test:sanity:changed로 같은 것을 돈다)
   sanity:
-    name: sanity (unit/integration)
+    name: sanity (1:1 unit/integration)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           # three-dot diff는 base와 HEAD의 merge-base가 필요하다. 얕은 클론이면 diff가 실패하고
-          # 스크립트가 워킹트리 diff(=빈 목록)로 넓혀 전량을 돈다 — 안전하지만 선택 레인의 의미가 사라진다.
+          # 스크립트가 regression 전량으로 넓힌다 — 안전하지만 선택 레인의 의미가 사라진다.
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # base는 스크립트가 GITHUB_BASE_REF(→ origin/main)에서 읽는다. 추측하지 않는다.
-      - run: pnpm test:sanity:changed
-
-  # ── sanity: 매핑된 @e2e-mock — non-blocking ───────────────────────────────────
-  # 카드 3단계: 변경과 매핑된 페이지의 @e2e-mock 스펙만(매핑 불확실 시 @e2e-mock 전량 폴백).
-  # 차단성 분리(unit/int = blocking, mock E2E = non-blocking)는 표준이 아니라 이 하네스의 운영 결정이다.
-  # @e2e-live는 sanity 대상이 아니다.
-  sanity-e2e:
-    name: sanity (e2e-mock, non-blocking)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup
-        with:
-          playwright: 'true'
-      - run: pnpm test:sanity:e2e
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sanity-e2e-results
-          path: test-results/
-          retention-days: 7
+      - run: bash .github/scripts/sanity-changed.sh
 
   # ── E2E smoke — blocking ──────────────────────────────────────────────────────
   # @smoke + @e2e-live 스펙. smoke 스펙은 /api/*를 호출하지 않는 reachability 확인(홈 탭 전환·언어 전환)이라

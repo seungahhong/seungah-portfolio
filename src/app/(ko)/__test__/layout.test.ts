@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({
 const MARKER = 'root-layout-child';
 
 describe('루트 레이아웃 (ko)', () => {
-  it('[AC-3.9] 한국어 루트는 html lang을 ko로 두고 본문을 #main-content 안에 그리며 canonical은 홈이다', { tags: ['smoke', 'regression'] }, () => {
+  it('[AC-3.9] 한국어 루트는 html lang을 ko로 두고 본문을 #main-content 안에 그리며 canonical은 홈이다', { tags: ['smoke', 'regression', 'nightly'] }, () => {
     const html = renderToStaticMarkup(createElement(KoRootLayout, null, createElement('p', null, MARKER)));
 
     // verify-runtime V2와 같은 기준 — 지역 코드(ko-KR 등)는 고정하지 않는다

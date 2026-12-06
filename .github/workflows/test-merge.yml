@@ -2,7 +2,8 @@ name: test-merge
 
 # main에 머지(push)되면 regression 전량 — 미변경 영역 보존 확인.
 #
-# PR의 sanity는 변경-스코프 선택이라 원리상 lossy하다(역참조 누락 가능). 그 빈틈을 머지 시점의 full regression이 메운다.
+# PR의 sanity는 변경 파일의 1:1 테스트만 돌아 원리상 lossy하다(역참조·i18n JSON 파급 미포함), PR의 E2E는 smoke뿐이다.
+# 그 빈틈을 머지 시점의 full regression(unit/integration + @e2e-mock)이 메운다.
 # E2E는 @e2e-mock 패스만 돈다 — smoke도 @regression을 지니므로 이 필터가 빠지면 live 스펙을 끌어온다.
 
 on:

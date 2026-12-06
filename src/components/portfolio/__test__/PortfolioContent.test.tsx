@@ -9,7 +9,7 @@ import { t } from '@/lib/i18n/t';
  * 실제 앵커 존재·스크롤은 E2E [AC-6.2]. 셀렉터: 1 getAllByRole('region').
  */
 describe('PortfolioContent', () => {
-  it('[AC-6.11] 홈 본문은 SECTIONS 순서로 섹션을 그리고 각 섹션 id가 목차 앵커와 일치한다', { tags: ['smoke', 'regression'] }, () => {
+  it('[AC-6.11] 홈 본문은 SECTIONS 순서로 섹션을 그리고 각 섹션 id가 목차 앵커와 일치한다', { tags: ['smoke', 'regression', 'nightly'] }, () => {
     render(<PortfolioContent locale="en" />);
     const regions = screen.getAllByRole('region');
 

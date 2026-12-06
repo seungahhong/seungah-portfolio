@@ -56,7 +56,7 @@ const send = async (result: { current: ReturnType<typeof useChat> }, text: strin
 };
 
 describe('useChat — 성공', () => {
-  it('[AC-5.7] 스트림 청크를 이어 붙여 응답 하나를 완성하고, message·이전 대화·locale을 보낸다', { tags: ['smoke', 'regression'] }, async () => {
+  it('[AC-5.7] 스트림 청크를 이어 붙여 응답 하나를 완성하고, message·이전 대화·locale을 보낸다', { tags: ['smoke', 'regression', 'nightly'] }, async () => {
     const sent: SentBody[] = [];
     server.use(
       http.post(CHAT, async ({ request }) => {
@@ -91,7 +91,7 @@ describe('useChat — 성공', () => {
 });
 
 describe('useChat — 실패', () => {
-  it('[AC-5.8] 429·503·그 밖의 실패를 각각 안내하고 빈 응답 자리만 지운다', { tags: ['regression'] }, async () => {
+  it('[AC-5.8] 429·503·그 밖의 실패를 각각 안내하고 빈 응답 자리만 지운다', { tags: ['regression', 'nightly'] }, async () => {
     const cases: Array<{ name: string; response: () => Response; expected: string }> = [
       { name: '429', response: () => HttpResponse.json(rateLimited, { status: 429 }), expected: t('ko', 'chat.rateLimit') },
       { name: '503', response: () => HttpResponse.json(unavailable, { status: 503 }), expected: t('ko', 'chat.unavailable') },
@@ -114,7 +114,7 @@ describe('useChat — 실패', () => {
     }
   });
 
-  it('[AC-5.12] 네트워크 실패는 기본 오류 안내와 함께 응답 자리를 지운다', { tags: ['regression'] }, async () => {
+  it('[AC-5.12] 네트워크 실패는 기본 오류 안내와 함께 응답 자리를 지운다', { tags: ['regression', 'nightly'] }, async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     server.use(http.post(CHAT, () => HttpResponse.error()));
     const { result } = renderChat('en');
@@ -125,7 +125,7 @@ describe('useChat — 실패', () => {
     expect(result.current.isStreaming).toBe(false);
   });
 
-  it('[AC-5.13] 공백 메시지와 스트리밍 중 재전송은 요청을 보내지 않는다', { tags: ['regression'] }, async () => {
+  it('[AC-5.13] 공백 메시지와 스트리밍 중 재전송은 요청을 보내지 않는다', { tags: ['regression', 'nightly'] }, async () => {
     let requests = 0;
     let release: () => void = () => {};
     server.use(

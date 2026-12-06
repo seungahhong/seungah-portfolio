@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('GoogleAnalytics', () => {
-  it('[AC-15.4] 계측이 꺼져 있으면 아무것도 그리지 않고 큐도 만들지 않는다', { tags: ['regression'] }, async () => {
+  it('[AC-15.4] 계측이 꺼져 있으면 아무것도 그리지 않고 큐도 만들지 않는다', { tags: ['regression', 'nightly'] }, async () => {
     for (const env of [
       { id: '', nodeEnv: 'production' },
       { id: 'G-TEST', nodeEnv: 'development' },
@@ -56,7 +56,7 @@ describe('GoogleAnalytics', () => {
     }
   });
 
-  it('[AC-15.5] 켜져 있으면 측정 ID로 스크립트를 싣고, 초기화는 한 번·경로가 바뀔 때마다 page_view를 보낸다', { tags: ['regression'] }, async () => {
+  it('[AC-15.5] 켜져 있으면 측정 ID로 스크립트를 싣고, 초기화는 한 번·경로가 바뀔 때마다 page_view를 보낸다', { tags: ['regression', 'nightly'] }, async () => {
     const GoogleAnalytics = await loadComponent({ id: 'G-TEST', nodeEnv: 'production' });
     const { rerender } = render(<GoogleAnalytics />);
 

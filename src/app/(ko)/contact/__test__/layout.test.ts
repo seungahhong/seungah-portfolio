@@ -8,7 +8,7 @@ import { metadata } from '../layout';
  * API 경계: 해당 없음. 셀렉터: 해당 없음(비-DOM).
  */
 describe('/contact 레이아웃', () => {
-  it('[AC-14.5] /contact는 noindex·nofollow이고 canonical을 두지 않는다', { tags: ['regression'] }, () => {
+  it('[AC-14.5] /contact는 noindex·nofollow이고 canonical을 두지 않는다', { tags: ['regression', 'nightly'] }, () => {
     expect(metadata.robots).toMatchObject({ index: false, follow: false });
     expect(metadata.alternates?.canonical).toBeUndefined();
   });

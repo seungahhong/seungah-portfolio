@@ -1,11 +1,11 @@
 name: test-nightly
 
-# 매일 새벽 2시(KST) — 게이트에서 뺀 테스트를 스케줄로 이연한 레인. merge-blocking이 아니라 리포트다.
+# 매일 새벽 2시(KST) — nightly 전량. merge-blocking이 아니라 리포트다.
 #
-# test-layering-harness methodology-nightly 카드:
-#   - unit/integration: @nightly(매 실행 시드가 바뀌는 fuzz) — test:nightly
-#   - E2E: @nightly E2E는 두지 않는다(운영 결정 — E2E는 smoke·regression만).
-#          nightly 스테이지의 E2E는 regression의 @e2e-mock 패스 전량이다.
+# 포함 관계는 nightly ⊇ regression ⊇ smoke이고, 각 it/test의 태그 배열로 표현한다(스위트별 파일 없음):
+#   - unit/integration: 'nightly' 태그 전량 = regression 전부 + 매 실행 시드가 바뀌는 fuzz — test:nightly
+#   - E2E: '@nightly' ∧ '@e2e-mock' — test:e2e:nightly. E2E에 @nightly를 두는 것은 하네스 기본 규칙
+#          (E2E는 smoke·regression만)에서 벗어난 운영 결정이다. live 전용인 E2E smoke는 PR 게이트에서 돈다.
 #   - live 호출 금지: 시크릿을 넣지 않고 @e2e-live는 돌리지 않는다(실제 메일·Groq 쿼터 — 수동 on-demand 전용).
 
 on:
@@ -34,7 +34,7 @@ jobs:
       - run: pnpm test:nightly
 
   nightly-e2e:
-    name: nightly (e2e-mock regression)
+    name: nightly (e2e-mock)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -48,7 +48,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           playwright: 'true'
-      - run: pnpm test:e2e:regression
+      - run: pnpm test:e2e:nightly
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
